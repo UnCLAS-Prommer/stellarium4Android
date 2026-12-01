@@ -312,7 +312,7 @@ void ConstellationMgr::deselectConstellations(void)
 void ConstellationMgr::selectAllConstellations()
 {
 	// We really must select in a loop! (GH:#4415)
-	for (auto* constellation : qAsConst(constellations))
+	for (auto* constellation : std::as_const(constellations))
 	{
 		QList<Constellation *>cList;
 		cList.append(constellation);
@@ -603,7 +603,7 @@ void ConstellationMgr::loadLinesNamesAndArt(const StelSkyCulture &culture)
 			texturePath.clear();
 		}
 
-		cons->artTexture = StelApp::getInstance().getTextureManager().createTextureThread(texturePath, StelTexture::StelTextureParams(true));
+		cons->artTexture = StelApp::getInstance().getTextureManager().createTextureThread(texturePath, StelTexture::Params().enableMipmapGen());
 
 		const auto sizeData = imgData["size"].toArray();
 		if (sizeData.size() != 2)
@@ -2012,7 +2012,7 @@ void ConstellationMgr::starsInHullOf(const QString &englishName, const bool hipO
 
 	// Add the actual hull-defining stars, but only if they are not already included. Unfortunately, we need to test via IDs!
 	// Results are prepended, so that usually hull-defining HIP stars are in the beginning of the list.
-	Constellation* constel=reinterpret_cast<Constellation*>(constell.data());
+	Constellation* constel=static_cast<Constellation*>(constell.data());
 	foreach(auto &star, constel->constellation)
 	{
 		QString id=star->getID();

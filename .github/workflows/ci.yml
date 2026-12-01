@@ -10,6 +10,9 @@ on:
     # The branches below must be a subset of the branches above
     branches: [master]
 
+permissions:
+  contents: read
+
 env:
   parallel_processes: 4 # A good default counts is: available Threads
 
@@ -35,6 +38,8 @@ jobs:
 
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        persist-credentials: false
 
     - name: Configure CMake
       shell: bash
@@ -51,7 +56,7 @@ jobs:
       run: make -j ${{env.parallel_processes}}
 
     - name: Run unit tests
-      uses: coactions/setup-xvfb@v1
+      uses: coactions/setup-xvfb@b6b4fcfb9f5a895edadc3bc76318fae0ac17c8b3 # v1.0.1
       with:
         working-directory: build
         run: ctest --output-on-failure
@@ -72,14 +77,16 @@ jobs:
         #sudo ACCEPT_EULA=Y apt upgrade -o Dpkg::Options::="--force-overwrite" --yes
         sudo apt install -y qt6-base-private-dev qt6-multimedia-dev qt6-positioning-dev qt6-tools-dev qt6-tools-dev-tools qt6-base-dev-tools \
                             qt6-qpa-plugins qt6-image-formats-plugins qt6-l10n-tools qt6-webengine-dev qt6-webengine-dev-tools libqt6charts6-dev \
-                            libqt6charts6 libqt6opengl6-dev libqt6positioning6-plugins libqt6serialport6-dev qt6-base-dev libqt6webenginecore6-bin \
+                            libqt6charts6 libqt6opengl6-dev libqt6positioning6-plugins qt6-serialport-dev qt6-base-dev libqt6webenginecore6-bin \
                             libqt6webengine6-data libexiv2-dev libnlopt-cxx-dev zlib1g-dev libgl1-mesa-dev libdrm-dev libglx-dev libxkbcommon-x11-dev \
-                            libgps-dev libmd4c-dev libmd4c-html0-dev cmake gettext libgettextpo-dev libtidy-dev libunarr-dev qt6-svg-dev libqt6svgwidgets6 \
+                            libgps-dev libmd4c-dev libmd4c-html0-dev cmake gettext libgettextpo-dev libtidy-dev qt6-svg-dev libqt6svgwidgets6 \
                             libqt6texttospeech6 qt6-speech-dev qt6-speech-speechd-plugin qt6-speech-flite-plugin \
                             flite speech-dispatcher speech-dispatcher-flite speech-dispatcher-espeak-ng
 
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        persist-credentials: false
 
     - name: Configure CMake
       shell: bash
@@ -97,7 +104,55 @@ jobs:
       run: make -j ${{env.parallel_processes}}
 
     - name: Run unit tests
-      uses: coactions/setup-xvfb@v1
+      uses: coactions/setup-xvfb@b6b4fcfb9f5a895edadc3bc76318fae0ac17c8b3 # v1.0.1
+      with:
+        working-directory: build
+        run: ctest --output-on-failure
+
+  # CI on Linux (Qt6)
+  ci-linux-qt6-arm64:
+    name: "Linux (arm64; qt6)"
+    runs-on: ubuntu-26.04-arm
+    if: "!contains(github.event.head_commit.message, '[ci skip]') && !contains(github.event.head_commit.message, '[skip ci]') && !contains(github.actor, 'transifex')"
+
+    steps:
+    - name: Install dependencies
+      run: |
+        sudo apt remove php* -y
+        sudo apt update
+        # using force-overwrite due to
+        # https://github.com/actions/virtual-environments/issues/2703
+        #sudo ACCEPT_EULA=Y apt upgrade -o Dpkg::Options::="--force-overwrite" --yes
+        sudo apt install -y qt6-base-private-dev qt6-multimedia-dev qt6-positioning-dev qt6-tools-dev qt6-tools-dev-tools qt6-base-dev-tools \
+                            qt6-qpa-plugins qt6-image-formats-plugins qt6-l10n-tools qt6-webengine-dev qt6-webengine-dev-tools libqt6charts6-dev \
+                            libqt6charts6 libqt6opengl6-dev libqt6positioning6-plugins qt6-serialport-dev qt6-base-dev libqt6webenginecore6-bin \
+                            libqt6webengine6-data libexiv2-dev libnlopt-cxx-dev zlib1g-dev libgl1-mesa-dev libdrm-dev libglx-dev libxkbcommon-x11-dev \
+                            libgps-dev libmd4c-dev libmd4c-html0-dev cmake gettext libgettextpo-dev libtidy-dev qt6-svg-dev libqt6svgwidgets6 \
+                            libqt6texttospeech6 qt6-speech-dev qt6-speech-speechd-plugin qt6-speech-flite-plugin \
+                            flite speech-dispatcher speech-dispatcher-flite speech-dispatcher-espeak-ng
+
+    - name: Checkout repository
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: false
+
+    - name: Configure CMake
+      shell: bash
+      run: |
+        mkdir -p build
+        cd build
+        cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+              -DSTELLARIUM_RELEASE_BUILD=Off \
+              -DENABLE_TESTING=On \
+              -DSCM_SHOULD_ENABLE_CONVERTER=On \
+              "${{ github.workspace }}"
+
+    - name: Compile
+      working-directory: build
+      run: make -j ${{env.parallel_processes}}
+
+    - name: Run unit tests
+      uses: coactions/setup-xvfb@b6b4fcfb9f5a895edadc3bc76318fae0ac17c8b3 # v1.0.1
       with:
         working-directory: build
         run: ctest --output-on-failure
@@ -118,13 +173,15 @@ jobs:
         #sudo ACCEPT_EULA=Y apt upgrade -o Dpkg::Options::="--force-overwrite" --yes
         sudo apt install -y qt6-base-private-dev qt6-multimedia-dev qt6-positioning-dev qt6-tools-dev qt6-tools-dev-tools qt6-base-dev-tools qt6-qpa-plugins \
                             qt6-image-formats-plugins qt6-l10n-tools qt6-webengine-dev qt6-webengine-dev-tools libqt6charts6-dev libqt6charts6 libqt6opengl6-dev \
-                            libqt6positioning6-plugins libqt6serialport6-dev qt6-base-dev libqt6webenginecore6-bin libqt6webengine6-data libexiv2-dev libnlopt-cxx-dev \
+                            libqt6positioning6-plugins qt6-serialport-dev qt6-base-dev libqt6webenginecore6-bin libqt6webengine6-data libexiv2-dev libnlopt-cxx-dev \
                             zlib1g-dev libgl1-mesa-dev libdrm-dev libglx-dev libxkbcommon-x11-dev libgps-dev libmd4c-dev libmd4c-html0-dev qt6-svg-dev libqt6svgwidgets6 \
                             libqt6texttospeech6 qt6-speech-dev qt6-speech-speechd-plugin qt6-speech-flite-plugin \
                             flite speech-dispatcher speech-dispatcher-flite speech-dispatcher-espeak-ng
 
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        persist-credentials: false
 
     - name: Configure CMake
       shell: bash
@@ -145,7 +202,7 @@ jobs:
       run: make -j ${{env.parallel_processes}}
 
     - name: Run unit tests
-      uses: coactions/setup-xvfb@v1
+      uses: coactions/setup-xvfb@b6b4fcfb9f5a895edadc3bc76318fae0ac17c8b3 # v1.0.1
       with:
         working-directory: build
         run: ctest --output-on-failure
@@ -166,13 +223,15 @@ jobs:
         #sudo ACCEPT_EULA=Y apt upgrade -o Dpkg::Options::="--force-overwrite" --yes
         sudo apt install -y qt6-base-private-dev qt6-multimedia-dev qt6-positioning-dev qt6-tools-dev qt6-tools-dev-tools qt6-base-dev-tools qt6-qpa-plugins \
                             qt6-image-formats-plugins qt6-l10n-tools qt6-webengine-dev qt6-webengine-dev-tools libqt6charts6-dev libqt6charts6 libqt6opengl6-dev \
-                            libqt6positioning6-plugins libqt6serialport6-dev qt6-base-dev libqt6webenginecore6-bin libqt6webengine6-data libexiv2-dev libnlopt-cxx-dev \
+                            libqt6positioning6-plugins qt6-serialport-dev qt6-base-dev libqt6webenginecore6-bin libqt6webengine6-data libexiv2-dev libnlopt-cxx-dev \
                             zlib1g-dev libgl1-mesa-dev libdrm-dev libglx-dev libxkbcommon-x11-dev libgps-dev libmd4c-dev libmd4c-html0-dev qt6-svg-dev libqt6svgwidgets6 \
                             libqt6texttospeech6 qt6-speech-dev qt6-speech-speechd-plugin qt6-speech-flite-plugin \
                             flite speech-dispatcher speech-dispatcher-flite speech-dispatcher-espeak-ng
 
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        persist-credentials: false
 
     - name: Configure CMake
       shell: bash
@@ -186,7 +245,7 @@ jobs:
       run: make -j ${{env.parallel_processes}}
 
     - name: Run unit tests
-      uses: coactions/setup-xvfb@v1
+      uses: coactions/setup-xvfb@b6b4fcfb9f5a895edadc3bc76318fae0ac17c8b3 # v1.0.1
       with:
         working-directory: build
         run: ctest --output-on-failure
@@ -194,7 +253,7 @@ jobs:
   # CI on macOS (Qt6)
   ci-macos-silicon-qt6:
     name: "macOS (arm64; qt6)"
-    runs-on: macos-26
+    runs-on: macos-latest
     if: "!contains(github.event.head_commit.message, '[ci skip]') && !contains(github.event.head_commit.message, '[skip ci]') && !contains(github.actor, 'transifex')"
 
     # @TODO Enable gpsd on macOS instance for CI testing
@@ -214,6 +273,8 @@ jobs:
 
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        persist-credentials: false
 
     - name: Configure CMake
       shell: bash
@@ -233,7 +294,7 @@ jobs:
       run: make -j ${{env.parallel_processes}}
 
     - name: Run unit tests
-      uses: coactions/setup-xvfb@v1
+      uses: coactions/setup-xvfb@b6b4fcfb9f5a895edadc3bc76318fae0ac17c8b3 # v1.0.1
       with:
         working-directory: build
         run: ctest --output-on-failure
@@ -247,9 +308,11 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        persist-credentials: false
 
     - name: Install Qt
-      uses: jurplel/install-qt-action@v4
+      uses: jurplel/install-qt-action@bcb88e3bed2e992f5f9e24c0f9e364a231d278eb # v4.4.0
       with:
         aqtversion: '==3.3.*'
         version: '6.8.3'
@@ -288,9 +351,11 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        persist-credentials: false
 
     - name: Build and run unit tests in Haiku
-      uses: vmactions/haiku-vm@v1
+      uses: vmactions/haiku-vm@6a07e023ed05895c09aa73843b58cfa671f34594 # v1.1.5
       id: haiku-qt6
       with:
         # Use sh shell
@@ -318,9 +383,11 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        persist-credentials: false
 
     - name: Build and run unit tests in OpenBSD
-      uses: vmactions/openbsd-vm@v1
+      uses: vmactions/openbsd-vm@86cdc08415d9d0865267e686561e276c52d62530 # v1.4.7
       id: openbsd-amd64-qt6
       with:
         # Use sh shell
@@ -353,9 +420,11 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        persist-credentials: false
 
     - name: Build and run unit tests in FreeBSD
-      uses: vmactions/freebsd-vm@v1
+      uses: vmactions/freebsd-vm@4469451fe39bee80be4066836c5170362e9349f3 # v1.5.7
       id: freebsd-amd64-qt6
       with:
         # Use sh shell
@@ -364,7 +433,7 @@ jobs:
         sync: rsync
         copyback: false
         prepare: |
-          pkg install -y cmake eigen glm exiv2 fast_float nlopt md4c perl5 xorg-vfbserver gettext indi qt6-webengine qt6-base qt6-speech qt6-tools qt6-serialport qt6-location qt6-positioning qt6-multimedia qt6-charts
+          pkg install -y cmake eigen glm exiv2 fast_float nlopt md4c perl5 xorg-vfbserver gettext indi qt6-base qt6-speech qt6-tools qt6-serialport qt6-location qt6-positioning qt6-multimedia qt6-charts
 
         run: |
           set -e -x

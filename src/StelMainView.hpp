@@ -135,7 +135,7 @@ public:
 
 public slots:
 
-	//! Set whether fullscreen is activated or not
+	//! Set whether fullscreen is activated or not, and shows the window if it's invisible
 	void setFullScreen(bool);
 
 	//! Return focus to the sky item.  To be used when we close a dialog.
@@ -237,20 +237,9 @@ public slots:
 	//! Get the sky background color. (Actually retrieves from the StelRootItem.)  Everything else than black creates a work of art!
 	Vec3f getSkyBackgroundColor() const;
 
-	//! Handle a pinch gesture recognised on this view (Android touch screens).
-	bool handlePinchGesture(QGestureEvent* event);
-
-#ifdef Q_OS_ANDROID
-	//! Hide the Android status/navigation bars and let the window use the whole
-	//! display, including the area around a display cutout (notch).
-	//! Safe to call repeatedly.
-	static void applyAndroidImmersiveMode();
-#endif
-
 protected:
-	//! Intercept gesture events of the top-level widget (pinch on touch screens).
+	//! Handle touchscreen pinch gestures.
 	bool event(QEvent* event) override;
-
 	//! Hack to determine current monitor pixel ratio
 	//! @todo Find a better way to handle this
 	void moveEvent(QMoveEvent* event) override;
@@ -324,6 +313,11 @@ private slots:
 	void reloadShaders();
 
 private:
+#ifdef Q_OS_ANDROID
+	//! Handle Android Back by closing a window, deselecting an object, or backgrounding the app.
+	void handleAndroidBack();
+#endif
+
 	//! The graphics scene notifies us when a draw finished, so that we can queue the next one
 	void drawEnded();
 	//! provide extended OpenGL diagnostics in logfile.
