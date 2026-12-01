@@ -81,4 +81,13 @@ PCH-*
 *_GZ*
 GZ_*
 *.awk
+# ignore all APK files and their derivatives
 *.apk.*
+# Ignore AGENTS.md file
+AGENTS.md
+*.png
+*.jpg
+TASK.md
+
+build.ps1
+CMakePresets.json
