@@ -402,7 +402,7 @@ void NMEALookupHelper::nmeaTimeout()
 #endif
 
 StelLocationMgr::StelLocationMgr()
-	: nmeaHelper(nullptr), libGpsHelper(nullptr), qGeoPositionInfoSource(nullptr)
+	: nmeaHelper(nullptr), libGpsHelper(nullptr), qGeoPositionInfoSource(nullptr), gpsPositionSource(nullptr)
 {
 	// initialize the static QMap first if necessary.
 	// The first entry is the DB name, the second is as we display it in the program.
@@ -517,10 +517,16 @@ StelLocationMgr::~StelLocationMgr()
 		delete qGeoPositionInfoSource;
 		qGeoPositionInfoSource=nullptr;
 	}
+	if (gpsPositionSource)
+	{
+		gpsPositionSource->stopUpdates();
+		delete gpsPositionSource;
+		gpsPositionSource=nullptr;
+	}
 }
 
 StelLocationMgr::StelLocationMgr(const LocationList &locations)
-	: nmeaHelper(nullptr), libGpsHelper(nullptr), qGeoPositionInfoSource(nullptr)
+	: nmeaHelper(nullptr), libGpsHelper(nullptr), qGeoPositionInfoSource(nullptr), gpsPositionSource(nullptr)
 {
 	setLocations(locations);
 
@@ -1081,6 +1087,9 @@ void StelLocationMgr::positionUpdatedFromOS(const QGeoPositionInfo &info)
 void StelLocationMgr::locationFromGPS(int interval)
 {
 #if defined(Q_OS_ANDROID)
+	// Android has neither GPSD nor a serial GPS device, so the GPSD/NMEA backends
+	// below can never provide a fix. Use the platform location service through Qt
+	// Positioning instead (the same source the network location lookup uses).
 #if (QT_VERSION>=QT_VERSION_CHECK(6,6,0))
 	// Qt's Android positioning backend needs ACCESS_FINE_LOCATION at runtime.
 	// Without an explicit request a freshly installed app never receives a fix,
@@ -1112,7 +1121,44 @@ void StelLocationMgr::locationFromGPS(int interval)
 		}
 	}
 #endif
+	if (interval == 0)
+	{
+		// Toggled off: stop and release the position source.
+		if (gpsPositionSource)
+		{
+			qCDebug(GPS) << "Stopping Android position source.";
+			gpsPositionSource->stopUpdates();
+			delete gpsPositionSource;
+			gpsPositionSource=nullptr;
+		}
+		return;
+	}
+	if (!gpsPositionSource)
+	{
+		gpsPositionSource = QGeoPositionInfoSource::createDefaultSource(this);
+		if (!gpsPositionSource)
+		{
+			qCWarning(GPS) << "No position source available on this device.";
+			emit gpsQueryFinished(false);
+			return;
+		}
+		qCDebug(GPS) << "Android position source:" << gpsPositionSource->sourceName();
+		connect(gpsPositionSource, &QGeoPositionInfoSource::positionUpdated, this, &StelLocationMgr::positionUpdated);
+#if QT_VERSION >= QT_VERSION_CHECK(6,0,0)
+		connect(gpsPositionSource, &QGeoPositionInfoSource::errorOccurred, this,
+#else
+		connect(gpsPositionSource, qOverload<QGeoPositionInfoSource::Error>(&QGeoPositionInfoSource::error), this,
 #endif
+			[this](QGeoPositionInfoSource::Error error)
+			{
+				qCWarning(GPS) << "Position source error:" << error;
+				emit gpsQueryFinished(false);
+			});
+	}
+	gpsPositionSource->setUpdateInterval(interval);
+	gpsPositionSource->startUpdates();
+	return;
+#else
 #ifdef ENABLE_LIBGPS
 	if(!libGpsHelper)
 	{
@@ -1188,6 +1234,7 @@ void StelLocationMgr::locationFromGPS(int interval)
 	}
 	emit gpsQueryFinished(false);
 	qCDebug(GPS) << "Neither GPSD nor NMEAhelper";
+#endif // Q_OS_ANDROID
 }
 
 //#ifdef Q_OS_WIN

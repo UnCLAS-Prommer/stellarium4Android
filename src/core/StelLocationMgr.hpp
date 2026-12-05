@@ -240,6 +240,9 @@ private:
 	GPSLookupHelper *nmeaHelper,*libGpsHelper;
 	// Used in the Location from Network query
 	QGeoPositionInfoSource *qGeoPositionInfoSource;
+	//! Position source used by locationFromGPS() on platforms without GPSD/serial
+	//! GPS (Android): the platform location service through Qt Positioning.
+	QGeoPositionInfoSource *gpsPositionSource;
 };
 
 #endif // STELLOCATIONMGR_HPP
