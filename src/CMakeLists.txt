@@ -400,8 +400,20 @@ IF(STELLARIUM_GUI_MODE STREQUAL "Standard")
      )
 
      ################# compiles .ui files ############
-     SET(stellarium_UIS
-          gui/locationDialogGui.ui
+     # The Android GUI mode uses a mobile layout for the location dialog, which is
+     # generated into ui_locationDialogGuiAndroid.h (see LocationDialog.cpp).
+     IF(STELLARIUM_GUI_MODE_ANDROID)
+          ADD_DEFINITIONS(-DSTELLARIUM_GUI_MODE_ANDROID)
+          SET(stellarium_UIS
+               gui/locationDialogGuiAndroid.ui
+          )
+     ELSE()
+          SET(stellarium_UIS
+               gui/locationDialogGui.ui
+          )
+     ENDIF()
+
+     SET(stellarium_UIS ${stellarium_UIS}
           gui/helpDialogGui.ui
           gui/shortcutsDialog.ui
           gui/dateTimeDialogGui.ui

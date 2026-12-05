@@ -864,6 +864,18 @@ To build this lightweight version that also lacks a few GUI-heavy plugins, call 
 
 This is also starting point for experimenting with alternative GUI solutions.
 
+### Android GUI mode
+
+`STELLARIUM_GUI_MODE="Android"` builds the full GUI (same sources and plugins as
+`Standard`), but uses the mobile layout of the Location dialog
+(`src/gui/locationDialogGuiAndroid.ui`) instead of the desktop one; all other dialogs are
+shared. Use this mode for Android builds:
+
+    cmake -S . -B build/android -DSTELLARIUM_GUI_MODE=Android
+
+The mode only selects dialog layouts, it does not change the target platform, so it is not
+tied to the Android toolchain.
+
 Thanks!
 
 \- *The Stellarium development team*

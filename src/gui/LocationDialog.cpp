@@ -25,7 +25,11 @@
 #include "StelLocationMgr.hpp"
 #include "StelMovementMgr.hpp"
 #include "StelObjectMgr.hpp"
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+#include "ui_locationDialogGuiAndroid.h"
+#else
 #include "ui_locationDialogGui.h"
+#endif
 #include "StelApp.hpp"
 #include "StelCore.hpp"
 
@@ -38,10 +42,91 @@
 #include <QSettings>
 #include <QDebug>
 #include <QFrame>
+#include <QScrollBar>
+#include <QScrollPrepareEvent>
+#include <QScroller>
 #include <QSortFilterProxyModel>
 #include <QTimer>
 #include <QStringListModel>
 #include <QTimeZone>
+
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+namespace
+{
+//! Keep a scroll area strictly vertical: the horizontal range is forced to stay
+//! empty, so neither a scroll bar nor a flick can pan it sideways (the mobile
+//! layout has no horizontal scrolling by design).
+void lockHorizontalScrolling(QAbstractScrollArea* area)
+{
+	QScrollBar* horizontalBar = area->horizontalScrollBar();
+	if (horizontalBar == nullptr)
+		return;
+	horizontalBar->setRange(0, 0);
+	QObject::connect(horizontalBar, &QScrollBar::rangeChanged, horizontalBar, [horizontalBar](int, int) {
+		if (horizontalBar->minimum() != 0 || horizontalBar->maximum() != 0)
+			horizontalBar->setRange(0, 0);
+	});
+}
+
+//! Arbitrates the two nested scroll layers of the mobile location dialog: the
+//! dialog body (page) and the city list inside it.
+//!
+//! QScroller grabs the gesture on the scroll area, which also receives the
+//! presses delivered to its children, so without arbitration the page would
+//! scroll even when the drag starts on the city list. A flick that starts on the
+//! list is therefore routed to the list only; anywhere else the page scrolls.
+//! When the list has nothing to scroll, the page takes the gesture over so that
+//! a short list does not swallow it.
+class NestedScrollRouter : public QObject
+{
+public:
+	NestedScrollRouter(QScrollArea* page, QListView* list, QObject* parent)
+		: QObject(parent)
+		, page(page)
+		, list(list)
+	{
+		page->installEventFilter(this);
+		list->installEventFilter(this);
+	}
+
+protected:
+	bool eventFilter(QObject* watched, QEvent* event) override
+	{
+		if (event->type() == QEvent::ScrollPrepare)
+		{
+			QScrollPrepareEvent* prepare = static_cast<QScrollPrepareEvent*>(event);
+			const bool listCanScroll = list->verticalScrollBar()->maximum() > 0;
+			if (watched == page)
+			{
+				// The scroller sends the prepare event before the drag is analysed,
+				// with the press position in viewport coordinates.
+				if (listCanScroll && cityListRect().contains(prepare->startPos().toPoint()))
+				{
+					prepare->ignore();
+					return true;
+				}
+			}
+			else if (watched == list && !listCanScroll)
+			{
+				prepare->ignore();
+				return true;
+			}
+		}
+		return QObject::eventFilter(watched, event);
+	}
+
+private:
+	QRect cityListRect() const
+	{
+		QWidget* listViewport = list->viewport();
+		return QRect(listViewport->mapTo(page->viewport(), QPoint(0, 0)), listViewport->size());
+	}
+
+	QScrollArea* page;
+	QListView* list;
+};
+}
+#endif // STELLARIUM_GUI_MODE_ANDROID
 
 LocationDialog::LocationDialog(QObject* parent)
 	: StelDialog("Location", parent)
@@ -115,13 +200,28 @@ void LocationDialog::createDialogContent()
 	ui->citiesListView->setModel(proxyModel);
 
 	// Kinetic scrolling
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	kineticScrollingList << ui->citiesListView;
+#endif
 	StelGui* gui= dynamic_cast<StelGui*>(StelApp::getInstance().getGui());
 	if (gui)
 	{
 		enableKineticScrolling(gui->getFlagUseKineticScrolling());
 		connect(gui, &StelGui::flagUseKineticScrollingChanged, this, &LocationDialog::enableKineticScrolling);
 	}
+
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	// The mobile layout has two nested scroll layers: the dialog body (page) and
+	// the city list. Both must be flick-scrollable on touch, which is why they
+	// are grabbed explicitly instead of relying on the (off by default) global
+	// kinetic scrolling option. NestedScrollRouter decides which one follows a
+	// drag, and both are locked to vertical scrolling.
+	lockHorizontalScrolling(ui->scrollArea);
+	lockHorizontalScrolling(ui->citiesListView);
+	QScroller::grabGesture(ui->scrollArea, QScroller::LeftMouseButtonGesture);
+	QScroller::grabGesture(ui->citiesListView, QScroller::LeftMouseButtonGesture);
+	new NestedScrollRouter(ui->scrollArea, ui->citiesListView, dialog);
+#endif
 
 	populatePlanetList();	
 	populateTimeZonesList();
@@ -132,7 +232,9 @@ void LocationDialog::createDialogContent()
 	// Connect all the QT signals
 	connect(ui->titleBar, &TitleBar::closeClicked, this, &StelDialog::close);
 	connect(ui->titleBar, &TitleBar::movedTo, this, &LocationDialog::handleMovedTo);
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	connect(ui->mapWidget, &MapWidget::positionChanged, this, &LocationDialog::setLocationFromMap, Qt::UniqueConnection);
+#endif
 
 	connect(ui->addLocationToListPushButton, &QPushButton::clicked, this, &LocationDialog::addCurrentLocationToList);
 	connect(ui->deleteLocationFromListPushButton, &QPushButton::clicked, this, &LocationDialog::deleteCurrentLocationFromList);
@@ -292,6 +394,7 @@ void LocationDialog::setLocationUIvisible(bool visible)
 	ui->cityNameLineEdit->setVisible(visible);
 	ui->labelName->setVisible(visible);
 	ui->frame_citylist->setVisible(visible);
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	ui->mapWidget->setMarkerVisible(visible);
 	if(visible)
 	{
@@ -301,6 +404,7 @@ void LocationDialog::setLocationUIvisible(bool visible)
 	{
 		disconnect(ui->mapWidget, &MapWidget::positionChanged, this, &LocationDialog::setLocationFromMap);
 	}
+#endif
 	ui->addLocationToListPushButton->setVisible(visible);
 	ui->deleteLocationFromListPushButton->setVisible(visible);
 }
@@ -391,6 +495,10 @@ void LocationDialog::setFieldsFromLocation(const StelLocation& loc)
 // Update the map for the given location.
 void LocationDialog::setMapForLocation(const StelLocation& loc)
 {
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	// The Android GUI has no location map, so there is nothing to draw.
+	Q_UNUSED(loc)
+#else
 	// Avoids useless processing
 	if (lastPlanet!=loc.planetName)
 	{
@@ -421,6 +529,7 @@ void LocationDialog::setMapForLocation(const StelLocation& loc)
 		lastPlanet = loc.planetName;
 	}
 	ui->mapWidget->setMarkerPos(loc.getLongitude(), loc.getLatitude());
+#endif
 }
 
 void LocationDialog::populatePlanetList()
@@ -636,7 +745,9 @@ void LocationDialog::setLocationFromMap(double longitude, double latitude, const
 	pickedModel->setStringList(results.keys());
 	proxyModel->setSourceModel(pickedModel);
 	proxyModel->sort(0, Qt::AscendingOrder);
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	ui->mapWidget->setLocationFilter(longitude, latitude, searchRadius);
+#endif
 	ui->citySearchLineEdit->setText(""); // https://wiki.qt.io/Technical_FAQ#Why_does_the_memory_keep_increasing_when_repeatedly_pasting_text_and_calling_clear.28.29_in_a_QLineEdit.3F
 }
 
@@ -679,7 +790,9 @@ void LocationDialog::moveToAnotherPlanet()
 			//	ui->timeZoneNameComboBox->setCurrentIndex(ui->timeZoneNameComboBox->findData("LMST", Qt::UserRole, Qt::MatchCaseSensitive));
 		}
 		proxyModel->sort(0, Qt::AscendingOrder);
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 		ui->mapWidget->setLocationFilter(0, 0, 180);
+#endif
 		ui->citySearchLineEdit->setText(""); // https://wiki.qt.io/Technical_FAQ#Why_does_the_memory_keep_increasing_when_repeatedly_pasting_text_and_calling_clear.28.29_in_a_QLineEdit.3F
 		ui->citySearchLineEdit->setFocus();
 
@@ -726,7 +839,9 @@ void LocationDialog::setLocationFromCoords()
 	StelLocation loc = locationFromFields();
 	StelApp::getInstance().getCore()->moveObserverTo(loc, 0.); // No landscape update: This may be used for finetuning within a landscape
 	//Update the position of the map pointer
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	ui->mapWidget->setMarkerPos(loc.getLongitude(), loc.getLatitude());
+#endif
 }
 
 void LocationDialog::saveTimeZone()
@@ -989,7 +1104,9 @@ void LocationDialog::resetLocationList()
 	}
 
 	proxyModel->sort(0, Qt::AscendingOrder);
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	ui->mapWidget->setLocationFilter(0, 0, 180);
+#endif
 }
 
 // called when user clicks in the region combobox and selects a region. The locations in the list are updated to select only sites in that region.

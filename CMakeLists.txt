@@ -540,7 +540,19 @@ IF(ENABLE_SCRIPTING)
      ENDIF(ENABLE_SCRIPT_QML)
 ENDIF(ENABLE_SCRIPTING)
 
-SET(STELLARIUM_GUI_MODE Standard CACHE STRING "Choose the type of GUI to build, options are: Standard, None")
+SET(STELLARIUM_GUI_MODE Standard CACHE STRING "Choose the type of GUI to build, options are: Standard, Android, None")
+SET_PROPERTY(CACHE STELLARIUM_GUI_MODE PROPERTY STRINGS Standard Android None)
+
+# "Android" is the Standard GUI with the mobile-specific dialog layout: it is
+# selected in src/CMakeLists.txt through STELLARIUM_GUI_MODE_ANDROID.  All the
+# "STELLARIUM_GUI_MODE STREQUAL Standard" checks in this file and in the plugins
+# keep working by normalizing the variable here.  The real value stays in the
+# cache, so build scripts can still tell the modes apart.
+SET(STELLARIUM_GUI_MODE_ANDROID 0)
+IF(STELLARIUM_GUI_MODE STREQUAL "Android")
+     SET(STELLARIUM_GUI_MODE_ANDROID 1)
+     SET(STELLARIUM_GUI_MODE "Standard")
+ENDIF()
 
 SET(GENERATE_PACKAGE_TARGET 1 CACHE BOOL "Set to 1 or true if you want to have make package target")
 
