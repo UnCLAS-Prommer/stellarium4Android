@@ -13,7 +13,7 @@
   <property name="styleSheet">
    <string notr="true"/>
   </property>
-  <layout class="QVBoxLayout">
+  <layout class="QVBoxLayout" name="locationPageLayout">
    <property name="spacing">
     <number>0</number>
    </property>
@@ -30,10 +30,96 @@
     <number>0</number>
    </property>
    <item>
-    <widget class="TitleBar" name="titleBar">
-     <property name="title" stdset="0">
-      <string>Location</string>
+    <widget class="QFrame" name="locationHeader">
+     <property name="minimumSize">
+      <size>
+       <width>0</width>
+       <height>40</height>
+      </size>
      </property>
+     <property name="maximumSize">
+      <size>
+       <width>16777215</width>
+       <height>56</height>
+      </size>
+     </property>
+     <property name="styleSheet">
+      <string notr="true">#locationHeader { background-color: #f5f5f5; border-bottom: 1px solid #dddddd; }
+#locationTitle { color: #333333; background: transparent; }
+#locationBackButton { color: #333333; background: transparent; border: none; padding: 0; font-size: 28px; }
+#locationBackButton:pressed { background-color: #dddddd; }</string>
+     </property>
+     <layout class="QHBoxLayout" name="locationHeaderLayout">
+      <property name="spacing">
+       <number>0</number>
+      </property>
+      <property name="leftMargin">
+       <number>0</number>
+      </property>
+      <property name="topMargin">
+       <number>0</number>
+      </property>
+      <property name="rightMargin">
+       <number>0</number>
+      </property>
+      <property name="bottomMargin">
+       <number>0</number>
+      </property>
+      <item>
+       <widget class="QToolButton" name="locationBackButton">
+        <property name="minimumSize">
+         <size>
+          <width>20</width>
+          <height>20</height>
+         </size>
+        </property>
+        <property name="maximumSize">
+         <size>
+          <width>48</width>
+          <height>20</height>
+         </size>
+        </property>
+        <property name="accessibleName">
+         <string>Back</string>
+        </property>
+        <property name="text">
+         <string notr="true">‹</string>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="locationTitle">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Expanding" vsizetype="Preferred">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="text">
+         <string>Location</string>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignmentFlag::AlignCenter</set>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <spacer name="locationHeaderRightSpace">
+        <property name="orientation">
+         <enum>Qt::Orientation::Horizontal</enum>
+        </property>
+        <property name="sizeType">
+         <enum>QSizePolicy::Policy::Fixed</enum>
+        </property>
+        <property name="sizeHint" stdset="0">
+         <size>
+          <width>20</width>
+          <height>0</height>
+         </size>
+        </property>
+       </spacer>
+      </item>
+     </layout>
     </widget>
    </item>
    <item>
@@ -55,8 +141,8 @@
        <rect>
         <x>0</x>
         <y>0</y>
-        <width>348</width>
-        <height>626</height>
+        <width>340</width>
+        <height>663</height>
        </rect>
       </property>
       <layout class="QVBoxLayout" name="verticalLayoutScrollContent">
@@ -77,14 +163,14 @@
        </property>
        <item>
         <widget class="QFrame" name="locationContent">
-         <property name="styleSheet">
-          <string notr="true">QListView#citiesListView, QFrame#frame_coordinates { min-width: 0px; }</string>
-         </property>
          <property name="sizePolicy">
           <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
            <horstretch>0</horstretch>
            <verstretch>0</verstretch>
           </sizepolicy>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">QListView#citiesListView, QFrame#frame_coordinates { min-width: 0px; }</string>
          </property>
          <property name="frameShape">
           <enum>QFrame::Shape::StyledPanel</enum>
@@ -242,7 +328,7 @@
                <property name="frameShadow">
                 <enum>QFrame::Shadow::Raised</enum>
                </property>
-               <layout class="QHBoxLayout" name="horizontalLayout">
+               <layout class="QVBoxLayout" name="locationButtonsLayout">
                 <property name="leftMargin">
                  <number>0</number>
                 </property>
@@ -517,6 +603,9 @@
                   <property name="insertPolicy">
                    <enum>QComboBox::InsertPolicy::NoInsert</enum>
                   </property>
+                  <property name="sizeAdjustPolicy">
+                   <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+                  </property>
                  </widget>
                 </item>
                 <item row="0" column="0">
@@ -564,6 +653,9 @@
                   <property name="insertPolicy">
                    <enum>QComboBox::InsertPolicy::NoInsert</enum>
                   </property>
+                  <property name="sizeAdjustPolicy">
+                   <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
+                  </property>
                  </widget>
                 </item>
                 <item row="2" column="1">
@@ -573,6 +665,9 @@
                   </property>
                   <property name="insertPolicy">
                    <enum>QComboBox::InsertPolicy::NoInsert</enum>
+                  </property>
+                  <property name="sizeAdjustPolicy">
+                   <enum>QComboBox::SizeAdjustPolicy::AdjustToMinimumContentsLengthWithIcon</enum>
                   </property>
                  </widget>
                 </item>
@@ -592,12 +687,6 @@
   </layout>
  </widget>
  <customwidgets>
-  <customwidget>
-   <class>TitleBar</class>
-   <extends>QFrame</extends>
-   <header>Dialog.hpp</header>
-   <container>1</container>
-  </customwidget>
   <customwidget>
    <class>AngleSpinBox</class>
    <extends>QSpinBox</extends>

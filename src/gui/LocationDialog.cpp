@@ -26,7 +26,13 @@
 #include "StelMovementMgr.hpp"
 #include "StelObjectMgr.hpp"
 #ifdef STELLARIUM_GUI_MODE_ANDROID
+#include "StelMainView.hpp"
 #include "ui_locationDialogGuiAndroid.h"
+#include <QDialog>
+#include <QGraphicsScene>
+#include <QScrollBar>
+#include <QScrollPrepareEvent>
+#include <QScroller>
 #else
 #include "ui_locationDialogGui.h"
 #endif
@@ -42,9 +48,6 @@
 #include <QSettings>
 #include <QDebug>
 #include <QFrame>
-#include <QScrollBar>
-#include <QScrollPrepareEvent>
-#include <QScroller>
 #include <QSortFilterProxyModel>
 #include <QTimer>
 #include <QStringListModel>
@@ -59,8 +62,6 @@ namespace
 void lockHorizontalScrolling(QAbstractScrollArea* area)
 {
 	QScrollBar* horizontalBar = area->horizontalScrollBar();
-	if (horizontalBar == nullptr)
-		return;
 	horizontalBar->setRange(0, 0);
 	QObject::connect(horizontalBar, &QScrollBar::rangeChanged, horizontalBar, [horizontalBar](int, int) {
 		if (horizontalBar->minimum() != 0 || horizontalBar->maximum() != 0)
@@ -146,6 +147,45 @@ LocationDialog::~LocationDialog()
 	delete ui;
 }
 
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+void LocationDialog::setVisible(bool visible)
+{
+	if (!visible)
+	{
+		if (dialog)
+			StelDialog::setVisible(false);
+		return;
+	}
+
+	auto* scene = StelMainView::getInstance().scene();
+	if (!dialog)
+	{
+		dialog = new QDialog;
+		connect(dialog, &QDialog::rejected, this, &StelDialog::close);
+		connect(&StelApp::getInstance(), &StelApp::visionNightModeChanged, this, [this](bool nightMode) {
+			updateNightModeProperty(nightMode);
+		});
+		createDialogContent();
+		updateNightModeProperty(StelApp::getInstance().getVisionModeNight());
+
+		auto* page = new QGraphicsProxyWidget(qobject_cast<QGraphicsWidget*>(parent()),
+		                                      Qt::Window | Qt::FramelessWindowHint);
+		page->setWidget(dialog);
+		page->setPanelModality(QGraphicsItem::SceneModal);
+		page->setZValue(101); // Above the floating dialogs in the same scene.
+		const auto fitPage = [page](const QRectF& rect) { page->setGeometry(rect); };
+		connect(scene, &QGraphicsScene::sceneRectChanged, page, fitPage);
+		fitPage(scene->sceneRect());
+	}
+	if (auto* gui = dynamic_cast<StelGui*>(StelApp::getInstance().getGui()))
+		dialog->setStyleSheet(gui->getStelStyle().qtStyleSheet);
+	dialog->show();
+	scene->setActiveWindow(dialog->graphicsProxyWidget());
+	ui->locationBackButton->setFocus();
+	emit visibleChanged(true);
+}
+#endif
+
 void LocationDialog::retranslate()
 {
 	if (dialog)
@@ -158,6 +198,7 @@ void LocationDialog::retranslate()
 	}
 }
 
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 void LocationDialog::styleChanged(const QString &style)
 {
 	StelDialog::styleChanged(style);
@@ -165,6 +206,7 @@ void LocationDialog::styleChanged(const QString &style)
 	if (dialog)
 		setMapForLocation(StelApp::getInstance().getCore()->getCurrentLocation());
 }
+#endif
 
 // Initialize the dialog widgets and connect the signals/slots
 void LocationDialog::createDialogContent()
@@ -199,17 +241,6 @@ void LocationDialog::createDialogContent()
 	proxyModel->setFilterCaseSensitivity(Qt::CaseInsensitive);
 	ui->citiesListView->setModel(proxyModel);
 
-	// Kinetic scrolling
-#ifndef STELLARIUM_GUI_MODE_ANDROID
-	kineticScrollingList << ui->citiesListView;
-#endif
-	StelGui* gui= dynamic_cast<StelGui*>(StelApp::getInstance().getGui());
-	if (gui)
-	{
-		enableKineticScrolling(gui->getFlagUseKineticScrolling());
-		connect(gui, &StelGui::flagUseKineticScrollingChanged, this, &LocationDialog::enableKineticScrolling);
-	}
-
 #ifdef STELLARIUM_GUI_MODE_ANDROID
 	// The mobile layout has two nested scroll layers: the dialog body (page) and
 	// the city list. Both must be flick-scrollable on touch, which is why they
@@ -221,6 +252,15 @@ void LocationDialog::createDialogContent()
 	QScroller::grabGesture(ui->scrollArea, QScroller::LeftMouseButtonGesture);
 	QScroller::grabGesture(ui->citiesListView, QScroller::LeftMouseButtonGesture);
 	new NestedScrollRouter(ui->scrollArea, ui->citiesListView, dialog);
+#else
+	// Kinetic scrolling
+	kineticScrollingList << ui->citiesListView;
+	StelGui* gui= dynamic_cast<StelGui*>(StelApp::getInstance().getGui());
+	if (gui)
+	{
+		enableKineticScrolling(gui->getFlagUseKineticScrolling());
+		connect(gui, &StelGui::flagUseKineticScrollingChanged, this, &LocationDialog::enableKineticScrolling);
+	}
 #endif
 
 	populatePlanetList();	
@@ -230,9 +270,11 @@ void LocationDialog::createDialogContent()
 	connect(ui->citiesListView, &QListView::clicked, this, &LocationDialog::setLocationFromList);
 
 	// Connect all the QT signals
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	connect(ui->locationBackButton, &QToolButton::clicked, this, &StelDialog::close);
+#else
 	connect(ui->titleBar, &TitleBar::closeClicked, this, &StelDialog::close);
 	connect(ui->titleBar, &TitleBar::movedTo, this, &LocationDialog::handleMovedTo);
-#ifndef STELLARIUM_GUI_MODE_ANDROID
 	connect(ui->mapWidget, &MapWidget::positionChanged, this, &LocationDialog::setLocationFromMap, Qt::UniqueConnection);
 #endif
 
@@ -307,7 +349,9 @@ void LocationDialog::createDialogContent()
 		lMgr->setCurrentLandscapeID(lMgr->getDefaultLandscapeID(), 1.);
 	});
 
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	ui->citySearchLineEdit->setFocus();
+#endif
 }
 
 void LocationDialog::setDisplayFormatForSpins(bool flagDecimalDegrees)
@@ -471,7 +515,9 @@ void LocationDialog::setFieldsFromLocation(const StelLocation& loc)
 	ui->timeZoneNameComboBox->setCurrentIndex(idx);
 	core->setCurrentTimeZone(tz);
 
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	setMapForLocation(loc);
+#endif
 
 	ui->deleteLocationFromListPushButton->setEnabled(StelApp::getInstance().getLocationMgr().canDeleteUserLocation(loc.getID()));
 
@@ -492,13 +538,10 @@ void LocationDialog::setFieldsFromLocation(const StelLocation& loc)
 	connectEditSignals();
 }
 
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 // Update the map for the given location.
 void LocationDialog::setMapForLocation(const StelLocation& loc)
 {
-#ifdef STELLARIUM_GUI_MODE_ANDROID
-	// The Android GUI has no location map, so there is nothing to draw.
-	Q_UNUSED(loc)
-#else
 	// Avoids useless processing
 	if (lastPlanet!=loc.planetName)
 	{
@@ -529,8 +572,8 @@ void LocationDialog::setMapForLocation(const StelLocation& loc)
 		lastPlanet = loc.planetName;
 	}
 	ui->mapWidget->setMarkerPos(loc.getLongitude(), loc.getLatitude());
-#endif
 }
+#endif
 
 void LocationDialog::populatePlanetList()
 {
@@ -715,6 +758,7 @@ void LocationDialog::setLocationFromList(const QModelIndex& index)
 	// This calls indirectly updateFromProgram()
 }
 
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 void LocationDialog::setLocationFromMap(double longitude, double latitude, const QColor &color)
 {
 	StelCore *core = StelApp::getInstance().getCore();
@@ -745,11 +789,10 @@ void LocationDialog::setLocationFromMap(double longitude, double latitude, const
 	pickedModel->setStringList(results.keys());
 	proxyModel->setSourceModel(pickedModel);
 	proxyModel->sort(0, Qt::AscendingOrder);
-#ifndef STELLARIUM_GUI_MODE_ANDROID
 	ui->mapWidget->setLocationFilter(longitude, latitude, searchRadius);
-#endif
 	ui->citySearchLineEdit->setText(""); // https://wiki.qt.io/Technical_FAQ#Why_does_the_memory_keep_increasing_when_repeatedly_pasting_text_and_calling_clear.28.29_in_a_QLineEdit.3F
 }
+#endif
 
 // Called when the planet name is changed by hand
 void LocationDialog::moveToAnotherPlanet()
@@ -838,8 +881,8 @@ void LocationDialog::setLocationFromCoords()
 	reportEdit();
 	StelLocation loc = locationFromFields();
 	StelApp::getInstance().getCore()->moveObserverTo(loc, 0.); // No landscape update: This may be used for finetuning within a landscape
-	//Update the position of the map pointer
 #ifndef STELLARIUM_GUI_MODE_ANDROID
+	//Update the position of the map pointer
 	ui->mapWidget->setMarkerPos(loc.getLongitude(), loc.getLatitude());
 #endif
 }

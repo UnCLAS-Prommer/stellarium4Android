@@ -37,8 +37,12 @@ public:
 	~LocationDialog() override;
 
 public slots:
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	void setVisible(bool visible) override;
+#else
 	//! Apply application style change
 	void styleChanged(const QString &style) override;
+#endif
 	void retranslate() override;
 
 protected:
@@ -63,8 +67,10 @@ private:
 	//! show or hide UI elements to edit location (Hide if on observer planet!)
 	void setLocationUIvisible(bool visible);
 	
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	//! Update the map for the given location.
 	void setMapForLocation(const StelLocation& loc);
+#endif
 
 	//! Populates the drop-down list of planets.
 	//! The displayed names are localized in the current interface language.
@@ -104,11 +110,13 @@ private slots:
 	//! This function should be called repeatidly with e.g. a timer
 	void updateFromProgram(const StelLocation& newLocation);
 	
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	//! Called when the map is clicked.
 	//! Creates new list for places nearby and feed into location list box.
 	//! Sets lolcation to the clicked location
 	//! Also signals (for locations on Earth only) to LandscapeMgr to load zero landscape with just the color of the clicked point.
 	void setLocationFromMap(double longitude, double latitude, const QColor &color);
+#endif
 	
 	//! Called when the user activates an item from the locations list.
 	void setLocationFromList(const QModelIndex& index);
