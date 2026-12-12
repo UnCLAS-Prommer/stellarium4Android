@@ -1,0 +1,39 @@
+/* Android overrides for normalStyle.css */
+
+QDialog#locationDialogAndroidForm,
+QLabel#locationTitle,
+QDialog#configurationDialogAndroidForm,
+QLabel#configurationTitle,
+QDialog#helpDialogAndroidForm,
+QDialog#helpDialogAndroidForm QLabel,
+QDialog#helpDialogAndroidForm QTextBrowser {
+	color: rgb(170, 173, 164);
+	background: rgb(31, 31, 31);
+}
+
+QToolButton#locationBackButton,
+QToolButton#configurationBackButton,
+QToolButton#helpBackButton {
+	color: rgb(207, 207, 207);
+	background: transparent;
+	border: none;
+	padding: 0;
+	font-size: 28px;
+}
+
+QToolButton#locationBackButton:pressed,
+QToolButton#configurationBackButton:pressed,
+QToolButton#helpBackButton:pressed {
+	background-color: rgb(70, 70, 70);
+}
+
+/* Qt treats -1 as unset. Keep it unitless so GUI scaling leaves it unchanged. */
+#configurationDialogAndroidForm QListWidget#scriptListWidget,
+#configurationDialogAndroidForm QListWidget#pluginsListWidget {
+	min-width: -1;
+	max-width: -1;
+}
+
+QListView#helpMenu::item {
+	min-height: 32px;
+}

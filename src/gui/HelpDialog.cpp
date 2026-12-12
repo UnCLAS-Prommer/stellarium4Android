@@ -40,7 +40,12 @@
 #include <QNetworkReply>
 #include <QRegularExpression>
 
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+#include <QScroller>
+#include "ui_HelpDialogAndroid.h"
+#else
 #include "ui_helpDialogGui.h"
+#endif
 #include "HelpDialog.hpp"
 
 #include "StelUtils.hpp"
@@ -57,7 +62,7 @@
 #include "ContributorsList.hpp"
 
 HelpDialog::HelpDialog(QObject* parent)
-	: StelDialog("Help", parent)
+	: StelDialogMobile("Help", parent)
 	, message("")
 	, updateState(CompleteNoUpdates)
 	, networkManager(nullptr)
@@ -79,7 +84,11 @@ void HelpDialog::retranslate()
 		ui->retranslateUi(dialog);
 		updateHelpText();
 		updateAboutText();
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+		updateMobileTitle();
+#else
 		updateTabBarListWidgetWidth();
+#endif
 	}
 }
 
@@ -97,10 +106,22 @@ void HelpDialog::createDialogContent()
 {
 	ui->setupUi(dialog);
 	connect(&StelApp::getInstance(), &StelApp::languageChanged, this, &HelpDialog::retranslate);
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	// Page zero is the menu, followed by one page per menu item.
+	connect(ui->helpMenu, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
+		ui->stackedWidget->setCurrentIndex(ui->helpMenu->row(item) + 1);
+	});
+	connect(ui->stackedWidget, &QStackedWidget::currentChanged, this, &HelpDialog::updateMobileTitle);
+	setBackButton(ui->helpBackButton);
+	for (auto* area : ui->stackedWidget->findChildren<QAbstractScrollArea*>())
+		QScroller::grabGesture(area->viewport(), QScroller::TouchGesture);
+#else
 	ui->stackedWidget->setCurrentIndex(0);
 	ui->stackListWidget->setCurrentRow(0);
 	connect(ui->titleBar, &TitleBar::closeClicked, this, &StelDialog::close);
 	connect(ui->titleBar, &TitleBar::movedTo, this, &HelpDialog::handleMovedTo);
+	connect(ui->stackListWidget, &QListWidget::currentItemChanged, this, &HelpDialog::changePage);
+	updateTabBarListWidgetWidth();
 
 	// Kinetic scrolling
 	kineticScrollingList << ui->helpBrowser << ui->aboutBrowser << ui->logBrowser;
@@ -110,7 +131,7 @@ void HelpDialog::createDialogContent()
 		enableKineticScrolling(gui->getFlagUseKineticScrolling());
 		connect(gui, &StelGui::flagUseKineticScrollingChanged, this, &HelpDialog::enableKineticScrolling);
 	}
-
+#endif
 
 	// Help page
 	StelMovementMgr* mmgr = GETSTELMODULE(StelMovementMgr);
@@ -138,9 +159,6 @@ void HelpDialog::createDialogContent()
 	updateState = CompleteNoUpdates;
 	connect(ui->checkUpdatesButton, &QPushButton::clicked, this, &HelpDialog::checkUpdates);
 	connect(this, &HelpDialog::checkUpdatesComplete, this, &HelpDialog::updateAboutText);
-
-	connect(ui->stackListWidget, &QListWidget::currentItemChanged, this, &HelpDialog::changePage);
-	updateTabBarListWidgetWidth();
 
 	connect((dynamic_cast<StelGui*>(StelApp::getInstance().getGui())), &StelGui::htmlStyleChanged, this, [=](const QString &style){
 		ui->helpBrowser->document()->setDefaultStyleSheet(style);
@@ -242,7 +260,12 @@ void HelpDialog::showShortcutsWindow()
 {
 	StelAction* action = StelApp::getInstance().getStelActionManager()->findAction("actionShow_Shortcuts_Window_Global");
 	if (action)
+	{
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+		close();
+#endif
 		action->setChecked(true);
+	}
 }
 
 void HelpDialog::updateLog(int)
@@ -607,6 +630,26 @@ void HelpDialog::updateAboutText(void) const
 	ui->aboutBrowser->scrollToAnchor("top");
 }
 
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+void HelpDialog::prepareToShow()
+{
+	ui->stackedWidget->setCurrentWidget(ui->pageMenu);
+}
+
+void HelpDialog::mobileBack()
+{
+	if (ui->stackedWidget->currentWidget() == ui->pageMenu)
+		close();
+	else
+		ui->stackedWidget->setCurrentWidget(ui->pageMenu);
+}
+
+void HelpDialog::updateMobileTitle()
+{
+	const int row = ui->stackedWidget->currentIndex() - 1;
+	ui->helpTitle->setText(row < 0 ? q_("Help") : ui->helpMenu->item(row)->text());
+}
+#else
 void HelpDialog::changePage(QListWidgetItem *current, QListWidgetItem *previous)
 {
 	if (!current)
@@ -641,3 +684,4 @@ void HelpDialog::updateTabBarListWidgetWidth()
 	ui->stackListWidget->setMinimumWidth(width);
 	ui->stackListWidget->updateGeometry();
 }
+#endif

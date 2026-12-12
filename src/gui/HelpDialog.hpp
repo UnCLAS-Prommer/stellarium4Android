@@ -25,13 +25,13 @@
 #include <QSettings>
 #include <QNetworkReply>
 
-#include "StelDialog.hpp"
+#include "StelDialogMobile.hpp"
 
 class Ui_helpDialogForm;
 class QListWidgetItem;
 class QNetworkAccessManager;
 
-class HelpDialog : public StelDialog
+class HelpDialog : public StelDialogMobile
 {
 	Q_OBJECT
 public:
@@ -67,9 +67,16 @@ private:
 	QNetworkReply * downloadReply;
 
 	QString hotkeyTextWrapper(const QString hotkey) const;
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	void prepareToShow() override;
+	void mobileBack() override;
+	void updateMobileTitle();
+#else
+	void changePage(QListWidgetItem *current, QListWidgetItem *previous);
 	//! Make sure that no tabs icons are outside of the viewport.
 	//! @todo Limit the width to the width of the screen *available to the window*.
 	void updateTabBarListWidgetWidth();
+#endif
 
 signals:
 	void checkUpdatesComplete(void);
@@ -95,8 +102,6 @@ private slots:
 
 	//! Sync the displayed config.
 	void refreshConfig() const;
-
-	void changePage(QListWidgetItem *current, QListWidgetItem *previous);
 
 	void checkUpdates(void);
 	void downloadComplete(QNetworkReply * reply);

@@ -482,11 +482,12 @@ void StelGui::reloadStyle()
 void StelGui::setStelStyle(const QString& style)
 {
 	// Load the style sheets
-	QString qtStyleFileName = (style=="default" ? ":/graphicGui/normalStyle.css" : StelFileMgr::findFile(style+".css"));
+	const QString defaultQtStyleFileName = QStringLiteral(":/graphicGui/normalStyle.css");
+	QString qtStyleFileName = (style=="default" ? defaultQtStyleFileName : StelFileMgr::findFile(style+".css"));
 	if (qtStyleFileName.isEmpty())
 	{
 		qWarning() << "Cannot find " << style << ".css. Loading default style.";
-		qtStyleFileName = ":/graphicGui/normalStyle.css";
+		qtStyleFileName = defaultQtStyleFileName;
 	}
 
 	// Load Qt style sheet
@@ -496,6 +497,16 @@ void StelGui::setStelStyle(const QString& style)
 		qInfo().noquote() << "Loading style file:" << styleFile.fileName();
 		currentStelStyle.qtStyleSheet = styleFile.readAll();
 		styleFile.close();
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+		if (qtStyleFileName == defaultQtStyleFileName)
+		{
+			QFile androidStyleFile(QStringLiteral(":/graphicGui/normalStyleAndroid.css"));
+			if (androidStyleFile.open(QIODevice::ReadOnly))
+				currentStelStyle.qtStyleSheet += QLatin1Char('\n') + QString::fromUtf8(androidStyleFile.readAll());
+			else
+				qWarning().noquote() << "Cannot load Android style file:" << androidStyleFile.fileName();
+		}
+#endif
 	}
 	else
 		qDebug().noquote() << "Cannot find style file:" << qtStyleFileName;

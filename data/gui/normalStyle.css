@@ -140,17 +140,10 @@ QTabBar {
 
 QListView {
 	font-size: 108%;
-	show-decoration-selected: 1;
-	border: none;
-}
-
-QListView,
-QDialog#locationDialogAndroidForm,
-QLabel#locationTitle,
-QDialog#configurationDialogAndroidForm,
-QLabel#configurationTitle {
 	color: rgb(170, 173, 164);
 	background: rgb(31, 31, 31);
+	show-decoration-selected: 1;
+	border: none;
 }
 
 QListView::item {
@@ -1096,20 +1089,6 @@ QFrame#frame_coordinates {
  * configurationDialog
  *************************************************************************************************************/
 
-QToolButton#locationBackButton,
-QToolButton#configurationBackButton {
-	color: rgb(207, 207, 207);
-	background: transparent;
-	border: none;
-	padding: 0;
-	font-size: 28px;
-}
-
-QToolButton#locationBackButton:pressed,
-QToolButton#configurationBackButton:pressed {
-	background-color: rgb(70, 70, 70);
-}
-
 QTextBrowser#deltaTAlgorithmDescription {
 	background: transparent;
 	padding: 0;
@@ -1117,12 +1096,12 @@ QTextBrowser#deltaTAlgorithmDescription {
 	max-height: 175px;
 }
 
-#viewContent QListWidget#scriptListWidget {
+QListWidget#scriptListWidget {
 	min-width: 190px;
 	max-width: 190px;
 }
 
-#viewContent QListWidget#pluginsListWidget {
+QListWidget#pluginsListWidget {
 	min-width: 180px;
 	max-width: 180px;
 }

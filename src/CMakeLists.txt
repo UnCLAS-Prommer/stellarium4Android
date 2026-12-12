@@ -410,16 +410,17 @@ IF(STELLARIUM_GUI_MODE STREQUAL "Standard")
           SET(stellarium_UIS
                gui/locationDialogGuiAndroid.ui
                gui/configurationDialogAndroid.ui
+               gui/HelpDialogAndroid.ui
           )
      ELSE()
           SET(stellarium_UIS
                gui/locationDialogGui.ui
                gui/configurationDialog.ui
+               gui/helpDialogGui.ui
           )
      ENDIF()
 
      SET(stellarium_UIS ${stellarium_UIS}
-          gui/helpDialogGui.ui
           gui/shortcutsDialog.ui
           gui/dateTimeDialogGui.ui
           gui/viewDialog.ui
