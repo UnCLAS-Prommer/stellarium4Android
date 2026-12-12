@@ -4,6 +4,8 @@ QDialog#locationDialogAndroidForm,
 QLabel#locationTitle,
 QDialog#configurationDialogAndroidForm,
 QLabel#configurationTitle,
+QDialog#viewDialogAndroidForm,
+QLabel#viewTitle,
 QDialog#helpDialogAndroidForm,
 QDialog#helpDialogAndroidForm QLabel,
 QDialog#helpDialogAndroidForm QTextBrowser {
@@ -13,6 +15,7 @@ QDialog#helpDialogAndroidForm QTextBrowser {
 
 QToolButton#locationBackButton,
 QToolButton#configurationBackButton,
+QToolButton#viewBackButton,
 QToolButton#helpBackButton {
 	color: rgb(207, 207, 207);
 	background: transparent;
@@ -23,17 +26,51 @@ QToolButton#helpBackButton {
 
 QToolButton#locationBackButton:pressed,
 QToolButton#configurationBackButton:pressed,
+QToolButton#viewBackButton:pressed,
 QToolButton#helpBackButton:pressed {
 	background-color: rgb(70, 70, 70);
 }
 
 /* Qt treats -1 as unset. Keep it unitless so GUI scaling leaves it unchanged. */
 #configurationDialogAndroidForm QListWidget#scriptListWidget,
-#configurationDialogAndroidForm QListWidget#pluginsListWidget {
+#configurationDialogAndroidForm QListWidget#pluginsListWidget,
+#viewDialogAndroidForm QListWidget#projectionListWidget,
+#viewDialogAndroidForm QListWidget#landscapesListWidget,
+#viewDialogAndroidForm QListWidget#culturesListWidget {
 	min-width: -1;
 	max-width: -1;
 }
 
-QListView#helpMenu::item {
+QListView#helpMenu::item,
+QListView#viewMenu::item {
 	min-height: 32px;
+}
+
+#viewDialogAndroidForm QGroupBox {
+	margin: 4px;
+	padding: 32px 8px 8px;
+}
+
+#viewDialogAndroidForm QGroupBox::title {
+	left: 12px;
+	top: 10px;
+}
+
+#viewDialogAndroidForm QCheckBox,
+#viewDialogAndroidForm QPushButton,
+#viewDialogAndroidForm QToolButton,
+#viewDialogAndroidForm QAbstractSpinBox,
+#viewDialogAndroidForm QComboBox {
+	min-height: 30px;
+}
+
+#viewDialogAndroidForm QToolButton {
+	min-width: 30px;
+}
+
+#viewDialogAndroidForm ColorButton {
+	min-width: 28px;
+	max-width: 28px;
+	min-height: 28px;
+	max-height: 28px;
 }

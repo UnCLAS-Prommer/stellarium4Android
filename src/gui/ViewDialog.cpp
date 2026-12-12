@@ -23,7 +23,13 @@
 #include "NomenclatureMgr.hpp"
 #include "SeparatorListWidgetItem.hpp"
 #include "SporadicMeteorMgr.hpp"
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+#include "ui_viewDialogAndroid.h"
+#include <QScroller>
+#include <QTextLayout>
+#else
 #include "ui_viewDialog.h"
+#endif
 #include <QMessageBox>
 #include "AddRemoveLandscapesDialog.hpp"
 #include "AtmosphereDialog.hpp"
@@ -66,6 +72,7 @@
 #include <QStringList>
 #include <QJsonArray>
 
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 struct Page
 {
 	enum
@@ -81,6 +88,7 @@ struct Page
 		COUNT
 	};
 };
+#endif
 
 struct HipsRole
 {
@@ -103,7 +111,7 @@ struct HipsItemType
 	};
 };
 
-ViewDialog::ViewDialog(QObject* parent) : StelDialog("View", parent)
+ViewDialog::ViewDialog(QObject* parent) : StelDialogMobile("View", parent)
 	, addRemoveLandscapesDialog(nullptr)
 	, atmosphereDialog(nullptr)
 	, skylightDialog(nullptr)
@@ -139,6 +147,51 @@ ViewDialog::~ViewDialog()
 	configureOrbitColorsDialog = nullptr;
 }
 
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+// QCheckBox has no wordWrap property. Leave room for the indicator, a color
+// button, and the page margins on a 320-pixel phone, also after translation.
+static void wrapMobileCheckBoxes(QWidget* form)
+{
+	constexpr int textWidth = 184;
+	for (auto* box : form->findChildren<QCheckBox*>())
+	{
+		const QString text = box->text();
+		if (box->fontMetrics().horizontalAdvance(text) <= textWidth)
+			continue;
+
+		QTextLayout layout(text, box->font());
+		QStringList lines;
+		layout.beginLayout();
+		for (auto line = layout.createLine(); line.isValid(); line = layout.createLine())
+		{
+			line.setLineWidth(textWidth);
+			lines << text.mid(line.textStart(), line.textLength()).trimmed();
+		}
+		layout.endLayout();
+		box->setText(lines.join(QLatin1Char('\n')));
+	}
+}
+
+void ViewDialog::prepareToShow()
+{
+	ui->stackedWidget->setCurrentWidget(ui->page_Menu);
+}
+
+void ViewDialog::mobileBack()
+{
+	if (ui->stackedWidget->currentWidget() == ui->page_Menu)
+		close();
+	else
+		ui->stackedWidget->setCurrentWidget(ui->page_Menu);
+}
+
+void ViewDialog::updateMobileTitle()
+{
+	const int row = ui->stackedWidget->currentIndex() - 1;
+	ui->viewTitle->setText(row < 0 ? q_("View") : ui->viewMenu->item(row)->text());
+}
+#endif
+
 void ViewDialog::retranslate()
 {
 	if (dialog)
@@ -160,9 +213,14 @@ void ViewDialog::retranslate()
 		clearHips();
 		scheduleHipsUpdate();
 
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+		wrapMobileCheckBoxes(dialog);
+		updateMobileTitle();
+#else
 		//Hack to shrink the tabs to optimal size after language change
 		//by causing the list items to be laid out again.
 		updateTabBarListWidgetWidth();
+#endif
 	}
 }
 
@@ -191,11 +249,30 @@ void ViewDialog::connectGroupBox(QGroupBox* groupBox, const QString& actionId)
 void ViewDialog::createDialogContent()
 {
 	ui->setupUi(dialog);
-	Q_ASSERT(ui->stackedWidget->count() == Page::COUNT);
 	dialog->installEventFilter(this);
 
 	StelApp *app = &StelApp::getInstance();
 	connect(app, &StelApp::languageChanged, this, &ViewDialog::retranslate);
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	// Page zero is the menu. Each subsequent page matches one menu row.
+	Q_ASSERT(ui->stackedWidget->count() == ui->viewMenu->count() + 1);
+	wrapMobileCheckBoxes(dialog);
+	connect(ui->viewMenu, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
+		ui->stackedWidget->setCurrentIndex(ui->viewMenu->row(item) + 1);
+	});
+	connect(ui->stackedWidget, &QStackedWidget::currentChanged, this, &ViewDialog::updateMobileTitle);
+	setBackButton(ui->viewBackButton);
+	QScroller::grabGesture(ui->viewMenu->viewport(), QScroller::TouchGesture);
+	enableTouchScrolling(ui->skyScrollArea, {ui->projectionListWidget, ui->projectionTextBrowser});
+	enableTouchScrolling(ui->solarSystemScrollArea);
+	enableTouchScrolling(ui->dsoScrollArea);
+	enableTouchScrolling(ui->markingsScrollArea);
+	enableTouchScrolling(ui->landscapeScrollArea, {ui->landscapesListWidget, ui->landscapeTextBrowser});
+	enableTouchScrolling(ui->cultureDetailsScrollArea, {ui->skyCultureTextBrowser});
+	enableTouchScrolling(ui->cultureMapScrollArea, {ui->culturesListWidget});
+	enableTouchScrolling(ui->surveysScrollArea, {ui->surveysTreeWidget, ui->surveysTextBrowser});
+#else
+	Q_ASSERT(ui->stackedWidget->count() == Page::COUNT);
 	// Set the Sky tab activated by default
 	ui->stackedWidget->setCurrentIndex(Page::Sky);
 	ui->stackListWidget->setCurrentRow(Page::Sky);
@@ -211,6 +288,7 @@ void ViewDialog::createDialogContent()
 	}
 	connect(ui->titleBar, &TitleBar::closeClicked, this, &StelDialog::close);
 	connect(ui->titleBar, &TitleBar::movedTo,      this, &ViewDialog::handleMovedTo);
+#endif
 
 	populateLists();
 	populateToolTips();
@@ -748,7 +826,7 @@ void ViewDialog::createDialogContent()
 	connect(qobject_cast<HipsMgr*>(hipsmgr), &HipsMgr::surveysChanged, this, &ViewDialog::scheduleHipsUpdate);
 
 	connect(ui->surveyTypeComboBox, qOverload<int>(&QComboBox::currentIndexChanged), this, &ViewDialog::scheduleHipsUpdate);
-	connect(ui->stackListWidget, &QListWidget::currentItemChanged, this, &ViewDialog::scheduleHipsUpdate);
+	connect(ui->stackedWidget, &QStackedWidget::currentChanged, this, &ViewDialog::scheduleHipsUpdate);
 	connect(ui->surveysTreeWidget, &QTreeWidget::currentItemChanged, this, &ViewDialog::updateHipsText, Qt::QueuedConnection);
 	connect(ui->surveysTreeWidget, &QTreeWidget::currentItemChanged, this, &ViewDialog::updateHipsControls, Qt::QueuedConnection);
 	connect(ui->surveysTreeWidget, &QTreeWidget::itemChanged, this, &ViewDialog::hipsListItemChanged);
@@ -772,7 +850,9 @@ void ViewDialog::createDialogContent()
 	connectBoolProperty(ui->hipsAtmosphericExtinctionCheckBox, "HipsMgr.flagShowAtmosphericExtinction");
 	scheduleHipsUpdate();
 
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	updateTabBarListWidgetWidth();
+#endif
 
 	connect((dynamic_cast<StelGui*>(StelApp::getInstance().getGui())), &StelGui::htmlStyleChanged, this, [=](const QString &style){
 		ui->surveysTextBrowser->document()->setDefaultStyleSheet(style);
@@ -1202,6 +1282,15 @@ void ViewDialog::populateHipsGroups()
 
 void ViewDialog::toggleHipsDialog()
 {
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	if (visible() && ui->stackedWidget->currentWidget() == ui->page_surveys)
+		close();
+	else
+	{
+		setVisible(true);
+		ui->stackedWidget->setCurrentWidget(ui->page_surveys);
+	}
+#else
 	if (visible())
 	{
 		if (ui->stackListWidget->currentRow() == Page::Surveys)
@@ -1221,6 +1310,7 @@ void ViewDialog::toggleHipsDialog()
 		setVisible(true);
 		ui->stackListWidget->setCurrentRow(Page::Surveys);
 	}
+#endif
 }
 
 void ViewDialog::updateSurveyFilteredState(QTreeWidgetItem& item, const QString& filterPattern) const
@@ -1394,6 +1484,7 @@ void ViewDialog::hipsListItemChanged(QTreeWidgetItem* item)
 	updateHipsControls();
 }
 
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 void ViewDialog::updateTabBarListWidgetWidth()
 {
 	ui->stackListWidget->setWrapping(false);
@@ -1421,6 +1512,7 @@ void ViewDialog::updateTabBarListWidgetWidth()
 	ui->stackListWidget->setMinimumWidth(width);
 	ui->stackListWidget->updateGeometry();
 }
+#endif
 
 void ViewDialog::setSelectedCardinalCheckBoxes()
 {
@@ -2099,12 +2191,14 @@ void ViewDialog::updateDefaultLandscape()
 	ui->useAsDefaultLandscapeCheckBox->setEnabled(!isDefault);
 }
 
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 void ViewDialog::changePage(QListWidgetItem *current, QListWidgetItem *previous)
 {
 	if (!current)
 		current = previous;
 	ui->stackedWidget->setCurrentIndex(ui->stackListWidget->row(current));
 }
+#endif
 
 void ViewDialog::initSkyCultureTime()
 {

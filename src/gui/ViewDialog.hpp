@@ -20,7 +20,7 @@
 #ifndef VIEWDIALOG_HPP
 #define VIEWDIALOG_HPP
 
-#include "StelDialog.hpp"
+#include "StelDialogMobile.hpp"
 #include "StelHips.hpp"
 
 #include <QObject>
@@ -41,7 +41,7 @@ class GreatRedSpotDialog;
 class ConfigureDSOColorsDialog;
 class ConfigureOrbitColorsDialog;
 
-class ViewDialog : public StelDialog
+class ViewDialog : public StelDialogMobile
 {
 Q_OBJECT
 public:
@@ -58,6 +58,10 @@ protected:
 	//! Initialize the dialog widgets and connect the signals/slots
 	void createDialogContent() override;
 	bool eventFilter(QObject* object, QEvent* event) override;
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	void prepareToShow() override;
+	void mobileBack() override;
+#endif
 private slots:
 	void populateLists();
 	void configureSkyCultureCheckboxes();
@@ -107,7 +111,9 @@ private slots:
 	void setSelectedCatalogsFromCheckBoxes();
 	void setSelectedTypesFromCheckBoxes();
 
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	void changePage(QListWidgetItem *current, QListWidgetItem *previous);
+#endif
 
 	void updateSelectedCatalogsCheckBoxes();
 	void updateSelectedTypesCheckBoxes();
@@ -138,9 +144,13 @@ private:
 	void updateSkyCultureText();
 	void initSkyCultureTime();
 	void handleVisibleChanged(bool visible);
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	void updateMobileTitle();
+#else
 	//! Make sure that no tabs icons are outside of the viewport.
 	//! @todo Limit the width to the width of the screen *available to the window*.
 	void updateTabBarListWidgetWidth();
+#endif
 
 	AddRemoveLandscapesDialog * addRemoveLandscapesDialog;
 	AtmosphereDialog * atmosphereDialog;

@@ -28,6 +28,15 @@ LightPollutionWidget::LightPollutionWidget(QWidget* parent)
 void LightPollutionWidget::setup()
 {
 	ui->setupUi(this);
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	// Keep the value and unit together below the mode selector.
+	ui->horizontalLayout->setDirection(QBoxLayout::TopToBottom);
+	auto* valueRow = new QHBoxLayout;
+	ui->horizontalLayout->addLayout(valueRow);
+	valueRow->addWidget(ui->fromSQMmag_SB);
+	valueRow->addWidget(ui->fromSQMcdm2_logSB);
+	valueRow->addWidget(ui->unitCB);
+#endif
 	connect(&StelApp::getInstance(), &StelApp::languageChanged, this, &LightPollutionWidget::retranslate);
 	populate();
 
