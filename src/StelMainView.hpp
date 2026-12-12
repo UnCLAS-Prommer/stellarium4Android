@@ -232,6 +232,12 @@ public slots:
 	//! happened.
 	bool needsMaxFPS() const;
 
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	//! Suspend the sky frame loop while the fullscreen settings cover it.
+	void setSkyRenderingPaused(bool paused);
+	bool isSkyRenderingPaused() const { return skyRenderingPaused; }
+#endif
+
 	//! Set the sky background color. (Actually forwards to the StelRootItem.)  Everything else than black creates a work of art!
 	void setSkyBackgroundColor(Vec3f color);
 	//! Get the sky background color. (Actually retrieves from the StelRootItem.)  Everything else than black creates a work of art!
@@ -349,6 +355,9 @@ private:
 	class StelApp* stelApp;
 
 	bool updateQueued;
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	bool skyRenderingPaused = false;
+#endif
 	bool flagInvertScreenShotColors;
 	bool flagScreenshotDateFileName; //! if set to true, screenshot is named by date and time format
 	bool flagOverwriteScreenshots; //! if set to true, screenshot is named exactly screenShotPrefix.png and overwrites existing file

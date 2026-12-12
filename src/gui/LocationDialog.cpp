@@ -29,7 +29,7 @@
 #include "StelMainView.hpp"
 #include "ui_locationDialogGuiAndroid.h"
 #include <QDialog>
-#include <QGraphicsScene>
+#include <QShortcut>
 #include <QScrollBar>
 #include <QScrollPrepareEvent>
 #include <QScroller>
@@ -86,8 +86,8 @@ public:
 		, page(page)
 		, list(list)
 	{
-		page->installEventFilter(this);
-		list->installEventFilter(this);
+		page->viewport()->installEventFilter(this);
+		list->viewport()->installEventFilter(this);
 	}
 
 protected:
@@ -97,7 +97,7 @@ protected:
 		{
 			QScrollPrepareEvent* prepare = static_cast<QScrollPrepareEvent*>(event);
 			const bool listCanScroll = list->verticalScrollBar()->maximum() > 0;
-			if (watched == page)
+			if (watched == page->viewport())
 			{
 				// The scroller sends the prepare event before the drag is analysed,
 				// with the press position in viewport coordinates.
@@ -107,7 +107,7 @@ protected:
 					return true;
 				}
 			}
-			else if (watched == list && !listCanScroll)
+			else if (watched == list->viewport() && !listCanScroll)
 			{
 				prepare->ignore();
 				return true;
@@ -144,43 +144,50 @@ LocationDialog::LocationDialog(QObject* parent)
 
 LocationDialog::~LocationDialog()
 {
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	delete dialog;
+#endif
 	delete ui;
 }
 
 #ifdef STELLARIUM_GUI_MODE_ANDROID
 void LocationDialog::setVisible(bool visible)
 {
+	if (visible && !dialog)
+	{
+		auto& view = StelMainView::getInstance();
+		dialog = new QDialog(&view, Qt::Dialog | Qt::FramelessWindowHint);
+		dialog->setWindowModality(Qt::WindowModal);
+		dialog->setAttribute(Qt::WA_ContentsMarginsRespectsSafeArea);
+		createDialogContent();
+		connect(this, &LocationDialog::visibleChanged, &view, &StelMainView::setSkyRenderingPaused);
+		connect(&StelApp::getInstance(), &StelApp::visionNightModeChanged,
+		        this, &LocationDialog::updateNightModeProperty);
+		updateNightModeProperty(StelApp::getInstance().getVisionModeNight());
+
+		// Android may leave focus on the sky window until the first tap.
+		auto* back = new QShortcut(dialog);
+		back->setKeys({QKeySequence(Qt::Key_Back), QKeySequence(Qt::Key_Escape)});
+		back->setContext(Qt::ApplicationShortcut);
+		back->setAutoRepeat(false);
+		connect(back, &QShortcut::activated, this, &StelDialog::close);
+		connect(dialog, &QDialog::finished, this, [this] {
+			StelMainView::getInstance().focusSky();
+			StelApp::getInstance().getCore()->setClearSkyOnce();
+			emit visibleChanged(false);
+		});
+	}
+	if (!dialog || dialog->isVisible() == visible)
+		return;
 	if (!visible)
 	{
-		if (dialog)
-			StelDialog::setVisible(false);
+		dialog->reject();
 		return;
 	}
 
-	auto* scene = StelMainView::getInstance().scene();
-	if (!dialog)
-	{
-		dialog = new QDialog;
-		connect(dialog, &QDialog::rejected, this, &StelDialog::close);
-		connect(&StelApp::getInstance(), &StelApp::visionNightModeChanged, this, [this](bool nightMode) {
-			updateNightModeProperty(nightMode);
-		});
-		createDialogContent();
-		updateNightModeProperty(StelApp::getInstance().getVisionModeNight());
-
-		auto* page = new QGraphicsProxyWidget(qobject_cast<QGraphicsWidget*>(parent()),
-		                                      Qt::Window | Qt::FramelessWindowHint);
-		page->setWidget(dialog);
-		page->setPanelModality(QGraphicsItem::SceneModal);
-		page->setZValue(101); // Above the floating dialogs in the same scene.
-		const auto fitPage = [page](const QRectF& rect) { page->setGeometry(rect); };
-		connect(scene, &QGraphicsScene::sceneRectChanged, page, fitPage);
-		fitPage(scene->sceneRect());
-	}
 	if (auto* gui = dynamic_cast<StelGui*>(StelApp::getInstance().getGui()))
 		dialog->setStyleSheet(gui->getStelStyle().qtStyleSheet);
-	dialog->show();
-	scene->setActiveWindow(dialog->graphicsProxyWidget());
+	dialog->showFullScreen();
 	ui->locationBackButton->setFocus();
 	emit visibleChanged(true);
 }
@@ -249,8 +256,8 @@ void LocationDialog::createDialogContent()
 	// drag, and both are locked to vertical scrolling.
 	lockHorizontalScrolling(ui->scrollArea);
 	lockHorizontalScrolling(ui->citiesListView);
-	QScroller::grabGesture(ui->scrollArea, QScroller::LeftMouseButtonGesture);
-	QScroller::grabGesture(ui->citiesListView, QScroller::LeftMouseButtonGesture);
+	QScroller::grabGesture(ui->scrollArea->viewport(), QScroller::TouchGesture);
+	QScroller::grabGesture(ui->citiesListView->viewport(), QScroller::TouchGesture);
 	new NestedScrollRouter(ui->scrollArea, ui->citiesListView, dialog);
 #else
 	// Kinetic scrolling

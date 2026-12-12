@@ -400,16 +400,17 @@ IF(STELLARIUM_GUI_MODE STREQUAL "Standard")
      )
 
      ################# compiles .ui files ############
-     # The Android GUI mode uses a mobile layout for the location dialog, which is
-     # generated into ui_locationDialogGuiAndroid.h (see LocationDialog.cpp).
+     # Mobile forms share their controller and widget names with the desktop forms.
      IF(STELLARIUM_GUI_MODE_ANDROID)
           ADD_DEFINITIONS(-DSTELLARIUM_GUI_MODE_ANDROID)
           SET(stellarium_UIS
                gui/locationDialogGuiAndroid.ui
+               gui/configurationDialogAndroid.ui
           )
      ELSE()
           SET(stellarium_UIS
                gui/locationDialogGui.ui
+               gui/configurationDialog.ui
           )
      ENDIF()
 
@@ -420,7 +421,6 @@ IF(STELLARIUM_GUI_MODE STREQUAL "Standard")
           gui/viewDialog.ui
           gui/lightPollutionWidget.ui
           gui/searchDialogGui.ui
-          gui/configurationDialog.ui
           gui/atmosphereDialog.ui
           gui/greatRedSpotDialog.ui
           gui/customDeltaTEquationDialog.ui

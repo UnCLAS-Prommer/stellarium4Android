@@ -396,12 +396,20 @@ public:
 	//! Get the sky background color. Everything else than black creates a work of art!
 	Vec3f getSkyBackgroundColor() const { return skyBackgroundColor; }
 
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	void resetFrameTime() { previousPaintTime = StelApp::getTotalRunTime(); }
+#endif
 
 protected:
 	void paint(QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget) override
 	{
 		Q_UNUSED(option)
 		Q_UNUSED(widget)
+
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+		if (mainView->isSkyRenderingPaused())
+			return;
+#endif
 
 		//a sanity check
 		Q_ASSERT(mainView->glContext() == QOpenGLContext::currentContext());
@@ -1563,6 +1571,26 @@ void StelMainView::setFullScreen(bool b)
 	emit fullScreenChanged(b);
 }
 
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+void StelMainView::setSkyRenderingPaused(bool paused)
+{
+	if (skyRenderingPaused == paused)
+		return;
+
+	skyRenderingPaused = paused;
+	if (paused)
+	{
+		fpsTimer->stop();
+		updateQueued = false;
+	}
+	else
+	{
+		rootItem->resetFrameTime();
+		fpsTimerUpdate();
+	}
+}
+#endif
+
 void StelMainView::drawEnded()
 {
 	updateQueued = false;
@@ -1622,10 +1650,21 @@ void StelMainView::hideCursor()
 
 void StelMainView::fpsTimerUpdate()
 {
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	if (skyRenderingPaused)
+		return;
+#endif
 	if(!updateQueued)
 	{
 		updateQueued = true;
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+		QTimer::singleShot(0, glWidget, [this] {
+			if (!skyRenderingPaused)
+				glWidget->update();
+		});
+#else
 		QTimer::singleShot(0, glWidget, qOverload<>(&StelGLWidget::update));
+#endif
 	}
 }
 

@@ -43,6 +43,9 @@ public:
 
 public slots:
 	void retranslate() override;
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	void setVisible(bool visible) override;
+#endif
 
 protected:
 	//! Initialize the dialog widgets and connect the signals/slots
@@ -50,6 +53,10 @@ protected:
 	Ui_configurationDialogForm* ui;
 
 private:
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	void mobileBack();
+	void updateMobileTitle();
+#endif
 	//! Contains the parsed content of the starsConfig.json file
 	QVariantMap nextStarCatalogToDownload;
 	//! Reset the content of the "Star catalog updates" box.
@@ -207,7 +214,9 @@ private:
 	void updateSelectedInfoCheckBoxes();
 	//! Make sure that no tabs icons are outside of the viewport.
 	//! @todo Limit the width to the width of the screen *available to the window*.
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	void updateTabBarListWidgetWidth();
+#endif
 
 	//! Speech configuration (needs Qt6.4+)
 	void populateSpeechEngineCombo();

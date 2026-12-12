@@ -25,7 +25,11 @@
 #include "ConfigureScreenshotsDialog.hpp"
 #include "StelMainView.hpp"
 #include "StelSpeechMgr.hpp"
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+#include "ui_configurationDialogAndroid.h"
+#else
 #include "ui_configurationDialog.h"
+#endif
 #include "StelApp.hpp"
 #include "StelFileMgr.hpp"
 #include "StelCore.hpp"
@@ -65,6 +69,12 @@
 #include <QImageWriter>
 #include <QScreen>
 #include <QThreadPool>
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+#include <QScrollArea>
+#include <QScroller>
+#include <QShortcut>
+#include <QToolButton>
+#endif
 
 //! Simple helper extension class which can guarantee int inputs in a useful range.
 class MinMaxIntValidator: public QIntValidator
@@ -99,6 +109,9 @@ ConfigurationDialog::ConfigurationDialog(StelGui* agui, QObject* parent)
 
 ConfigurationDialog::~ConfigurationDialog()
 {
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	delete dialog;
+#endif
 	delete ui;
 	ui = Q_NULLPTR;
 	delete customDeltaTEquationDialog;
@@ -108,6 +121,60 @@ ConfigurationDialog::~ConfigurationDialog()
 	delete currentDownloadFile;
 	currentDownloadFile = Q_NULLPTR;
 }
+
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+void ConfigurationDialog::mobileBack()
+{
+	if (ui->configurationStackedWidget->currentWidget() == ui->page_Menu)
+		close();
+	else
+		ui->configurationStackedWidget->setCurrentWidget(ui->page_Menu);
+}
+
+void ConfigurationDialog::updateMobileTitle()
+{
+	const int row = ui->configurationStackedWidget->currentIndex() - 1;
+	ui->configurationTitle->setText(row < 0 ? q_("Configuration") : ui->configurationMenu->item(row)->text());
+}
+
+void ConfigurationDialog::setVisible(bool visible)
+{
+	if (visible && !dialog)
+	{
+		dialog = new QDialog(&StelMainView::getInstance(), Qt::Dialog | Qt::FramelessWindowHint);
+		dialog->setWindowModality(Qt::WindowModal);
+		createDialogContent();
+		connect(this, &ConfigurationDialog::visibleChanged, &StelMainView::getInstance(),
+		        &StelMainView::setSkyRenderingPaused);
+		connect(&StelApp::getInstance(), &StelApp::visionNightModeChanged,
+		        this, &ConfigurationDialog::updateNightModeProperty);
+		updateNightModeProperty(StelApp::getInstance().getVisionModeNight());
+		auto* back = new QShortcut(dialog);
+		back->setKeys({QKeySequence(Qt::Key_Back), QKeySequence(Qt::Key_Escape)});
+		// Android can return focus to the sky window until the first tap in this modal dialog.
+		back->setContext(Qt::ApplicationShortcut);
+		back->setAutoRepeat(false);
+		connect(back, &QShortcut::activated, this, &ConfigurationDialog::mobileBack);
+		connect(dialog, &QDialog::finished, this, [this] {
+			StelMainView::getInstance().focusSky();
+			StelApp::getInstance().getCore()->setClearSkyOnce();
+			emit visibleChanged(false);
+		});
+	}
+	if (!dialog || dialog->isVisible() == visible)
+		return;
+	if (visible)
+	{
+		dialog->setStyleSheet(gui->getStelStyle().qtStyleSheet);
+		ui->configurationStackedWidget->setCurrentWidget(ui->page_Menu);
+		dialog->showFullScreen();
+		ui->configurationBackButton->setFocus();
+		emit visibleChanged(true);
+	}
+	else
+		dialog->reject();
+}
+#endif
 
 void ConfigurationDialog::retranslate()
 {
@@ -124,8 +191,9 @@ void ConfigurationDialog::retranslate()
 		//Script information
 		//(trigger re-displaying the description of the current item)
 		#ifdef ENABLE_SCRIPTING
-		scriptSelectionChanged(ui->scriptListWidget->currentItem()->text());
-		#else
+		if (auto* current = ui->scriptListWidget->currentItem())
+			scriptSelectionChanged(current->text());
+		#elif !defined(STELLARIUM_GUI_MODE_ANDROID)
 		// we had hidden and re-sorted the tabs, and must now manually re-set the label.
 		ui->stackListWidget->item(5)->setText(QCoreApplication::translate("configurationDialogForm", "Plugins", nullptr));
 		#endif
@@ -145,7 +213,11 @@ void ConfigurationDialog::retranslate()
 
 		//Hack to shrink the tabs to optimal size after language change
 		//by causing the list items to be laid out again.
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+		updateMobileTitle();
+#else
 		updateTabBarListWidgetWidth();
+#endif
 	}
 }
 
@@ -159,9 +231,21 @@ void ConfigurationDialog::createDialogContent()
 	ui->setupUi(dialog);
 	connect(&StelApp::getInstance(), &StelApp::languageChanged, this, &ConfigurationDialog::retranslate);
 
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	// Page zero is the menu. Each subsequent page matches one menu row.
+	connect(ui->configurationMenu, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
+		ui->configurationStackedWidget->setCurrentIndex(ui->configurationMenu->row(item) + 1);
+	});
+	connect(ui->configurationStackedWidget, &QStackedWidget::currentChanged, this, &ConfigurationDialog::updateMobileTitle);
+	connect(ui->configurationBackButton, &QToolButton::clicked, this, &ConfigurationDialog::mobileBack);
+	QScroller::grabGesture(ui->configurationMenu->viewport(), QScroller::TouchGesture);
+	for (auto* area : ui->configurationStackedWidget->findChildren<QScrollArea*>())
+		QScroller::grabGesture(area->viewport(), QScroller::TouchGesture);
+#else
 	// Set the main tab activated by default
 	ui->configurationStackedWidget->setCurrentIndex(0);
 	ui->stackListWidget->setCurrentRow(0);
+#endif
 
 	// Kinetic scrolling
 	kineticScrollingList << ui->pluginsListWidget << ui->scriptListWidget;
@@ -172,8 +256,10 @@ void ConfigurationDialog::createDialogContent()
 		connect(appGui, &StelGui::flagUseKineticScrollingChanged, this, &ConfigurationDialog::enableKineticScrolling);
 	}
 
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	connect(ui->titleBar, &TitleBar::closeClicked, this, &StelDialog::close);
 	connect(ui->titleBar, &TitleBar::movedTo,      this, &ConfigurationDialog::handleMovedTo);
+#endif
 
 	// Main tab
 	#ifdef ENABLE_NLS
@@ -447,6 +533,8 @@ void ConfigurationDialog::createDialogContent()
 	ui->scriptListWidget->setSortingEnabled(true);
 	populateScriptsList();
 	connect(this, &ConfigurationDialog::visibleChanged, this, &ConfigurationDialog::populateScriptsList);
+	#elif defined(STELLARIUM_GUI_MODE_ANDROID)
+	ui->configurationMenu->item(ui->configurationStackedWidget->indexOf(ui->page_Scripts) - 1)->setHidden(true);
 	#else
 	ui->configurationStackedWidget->removeWidget(ui->page_Scripts); // only hide, no delete!
 	QListWidgetItem *item = ui->stackListWidget->takeItem(6); // take out from its place.
@@ -492,6 +580,9 @@ void ConfigurationDialog::createDialogContent()
 		for (QCheckBox *cb: narrationCheckboxes)
 			cb->hide();
 
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+		ui->configurationMenu->item(ui->configurationStackedWidget->indexOf(ui->page_Speech) - 1)->setHidden(true);
+#else
 		ui->configurationStackedWidget->removeWidget(ui->page_Speech); // only hide, no delete!
 #if (QT_VERSION<QT_VERSION_CHECK(6,0,0))
 		// Kludge: we should take out the element in front of scripts, but only Qt6 can find it.
@@ -503,6 +594,7 @@ void ConfigurationDialog::createDialogContent()
 		QListWidgetItem *speechItem = ui->stackListWidget->takeItem(pos); // take out from its place.
 		ui->stackListWidget->addItem(speechItem); // We must add it back to the end of the tabs, as...
 		ui->stackListWidget->item(ui->stackListWidget->count()-1)->setHidden(true); // deleting would cause a crash during retranslation. (GH#2544)
+#endif
 	}
 
 	// plugins control
@@ -518,7 +610,9 @@ void ConfigurationDialog::createDialogContent()
 
 	updateConfigLabels();
 	populateTooltips();
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	updateTabBarListWidgetWidth();
+#endif
 
 	connect((dynamic_cast<StelGui*>(StelApp::getInstance().getGui())), &StelGui::htmlStyleChanged, this, [=](const QString &style){
 		ui->pluginsInfoBrowser->document()->setDefaultStyleSheet(style);
@@ -620,6 +714,9 @@ void ConfigurationDialog::setButtonBarDTFormat()
 
 void ConfigurationDialog::showShortcutsWindow()
 {
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	close();
+#endif
 	StelAction* action = StelApp::getInstance().getStelActionManager()->findAction("actionShow_Shortcuts_Window_Global");
 	if (action)
 		action->setChecked(true);
@@ -1675,6 +1772,9 @@ void ConfigurationDialog::pluginConfigureCurrentSelection()
 			StelModule* pmod = moduleMgr.getModule(desc.info.id, QObject::sender()->objectName()=="pluginsListWidget");
 			if (pmod != Q_NULLPTR)
 			{
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+				close();
+#endif
 				pmod->configureGui(true);
 			}
 			return;
@@ -2201,6 +2301,7 @@ void ConfigurationDialog::populateTooltips()
 	ui->checkBoxRTSTime->setToolTip(QString("<p>%1</p>").arg(q_("Show time of rising, transit and setting of celestial object. The rising and setting events are defined with the upper limb of the celestial body.")));
 }
 
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 void ConfigurationDialog::updateTabBarListWidgetWidth()
 {
 	ui->stackListWidget->setWrapping(false);
@@ -2233,6 +2334,8 @@ void ConfigurationDialog::updateTabBarListWidgetWidth()
 	ui->stackListWidget->setMinimumWidth(width);
 	ui->stackListWidget->updateGeometry();
 }
+
+#endif
 
 void ConfigurationDialog::populateDeltaTAlgorithmsList()
 {
@@ -2321,6 +2424,9 @@ void ConfigurationDialog::showCustomDeltaTEquationDialog()
 	if (customDeltaTEquationDialog == Q_NULLPTR)
 		customDeltaTEquationDialog = new CustomDeltaTEquationDialog();
 
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	close();
+#endif
 	customDeltaTEquationDialog->setVisible(true);
 }
 
@@ -2329,6 +2435,9 @@ void ConfigurationDialog::showConfigureScreenshotsDialog()
 	if (configureScreenshotsDialog == Q_NULLPTR)
 		configureScreenshotsDialog = new ConfigureScreenshotsDialog();
 
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	close();
+#endif
 	configureScreenshotsDialog->setVisible(true);
 }
 
