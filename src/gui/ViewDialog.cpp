@@ -458,7 +458,12 @@ void ViewDialog::createDialogContent()
 	// Link Solar System Editor button if available...
 	StelModule *sse=StelApp::getInstance().getModuleMgr().getModule("SolarSystemEditor", true);
 	if (sse)
+	{
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+		connect(ui->pushButtonSSE, &QPushButton::clicked, this, &StelDialog::close);
+#endif
 		connect(ui->pushButtonSSE, &QPushButton::clicked, sse, [=]{sse->configureGui(true);});
+	}
 	else
 		ui->pushButtonSSE->hide();
 
@@ -1457,7 +1462,10 @@ void ViewDialog::hipsListItemChanged(QTreeWidgetItem* item)
 		{
 			if (!colors)
 			{
-				QMessageBox::critical(&StelMainView::getInstance(), q_("No albedo map"),
+				QWidget* parent = &StelMainView::getInstance();
+				if (dialog->isModal())
+					parent = dialog;
+				QMessageBox::critical(parent, q_("No albedo map"),
 				                      q_("This group of surveys doesn't have an albedo "
 				                         "map. Can't display it."));
 				return;
@@ -2058,12 +2066,21 @@ void ViewDialog::landscapeChanged(QString id, QString name)
 	ui->showFogCheckBox->setChecked(lmgr->property("fogDisplayed").toBool());
 }
 
+void ViewDialog::showSubDialog(StelDialog* subDialog)
+{
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	// Scene dialogs would otherwise open behind the fullscreen modal window.
+	close();
+#endif
+	subDialog->setVisible(true);
+}
+
 void ViewDialog::showAddRemoveLandscapesDialog()
 {
 	if(addRemoveLandscapesDialog == nullptr)
 		addRemoveLandscapesDialog = new AddRemoveLandscapesDialog();
 
-	addRemoveLandscapesDialog->setVisible(true);
+	showSubDialog(addRemoveLandscapesDialog);
 }
 
 void ViewDialog::showAtmosphereDialog()
@@ -2071,7 +2088,7 @@ void ViewDialog::showAtmosphereDialog()
 	if(atmosphereDialog == nullptr)
 		atmosphereDialog = new AtmosphereDialog();
 
-	atmosphereDialog->setVisible(true);
+	showSubDialog(atmosphereDialog);
 }
 
 void ViewDialog::showSkylightDialog()
@@ -2079,7 +2096,7 @@ void ViewDialog::showSkylightDialog()
     if(skylightDialog == nullptr)
 	skylightDialog = new SkylightDialog();
 
-    skylightDialog->setVisible(true);
+    showSubDialog(skylightDialog);
 }
 
 void ViewDialog::showTonemappingDialog()
@@ -2087,7 +2104,7 @@ void ViewDialog::showTonemappingDialog()
     if(tonemappingDialog == nullptr)
 	tonemappingDialog = new TonemappingDialog();
 
-    tonemappingDialog->setVisible(true);
+    showSubDialog(tonemappingDialog);
 }
 
 void ViewDialog::showGreatRedSpotDialog()
@@ -2095,7 +2112,7 @@ void ViewDialog::showGreatRedSpotDialog()
 	if(greatRedSpotDialog == nullptr)
 		greatRedSpotDialog = new GreatRedSpotDialog();
 
-	greatRedSpotDialog->setVisible(true);
+	showSubDialog(greatRedSpotDialog);
 }
 
 void ViewDialog::showConfigureDSOColorsDialog()
@@ -2103,7 +2120,7 @@ void ViewDialog::showConfigureDSOColorsDialog()
 	if(configureDSOColorsDialog == nullptr)
 		configureDSOColorsDialog = new ConfigureDSOColorsDialog();
 
-	configureDSOColorsDialog->setVisible(true);
+	showSubDialog(configureDSOColorsDialog);
 }
 
 void ViewDialog::showConfigureOrbitColorsDialog()
@@ -2111,7 +2128,7 @@ void ViewDialog::showConfigureOrbitColorsDialog()
 	if(configureOrbitColorsDialog == nullptr)
 		configureOrbitColorsDialog = new ConfigureOrbitColorsDialog();
 
-	configureOrbitColorsDialog->setVisible(true);
+	showSubDialog(configureOrbitColorsDialog);
 }
 
 void ViewDialog::updateZhrDescription(int zhr)

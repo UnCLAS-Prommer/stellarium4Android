@@ -52,7 +52,10 @@ void ColorButton::askColor()
 	const auto& propMan = *StelApp::getInstance().getStelPropertyManager();
 	const QColor initColor = propMan.getProperty(propName_)->getValue().value<Vec3f>().toQColor();
 
-	const QColor newColor = QColorDialog::getColor(initColor, &StelMainView::getInstance(), toolTip());
+	QWidget* parent = &StelMainView::getInstance();
+	if (window()->isModal())
+		parent = window();
+	const QColor newColor = QColorDialog::getColor(initColor, parent, toolTip());
 	if(!newColor.isValid()) return;
 
 	const Vec3d newVColor(newColor.redF(), newColor.greenF(), newColor.blueF());

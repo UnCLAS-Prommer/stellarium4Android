@@ -144,6 +144,7 @@ private:
 	void updateSkyCultureText();
 	void initSkyCultureTime();
 	void handleVisibleChanged(bool visible);
+	void showSubDialog(StelDialog* subDialog);
 #ifdef STELLARIUM_GUI_MODE_ANDROID
 	void updateMobileTitle();
 #else
