@@ -647,14 +647,15 @@ These instructions use Qt Creator on Ubuntu 26.04. Adjust the example paths and 
 12. Open Stellarium's top-level `CMakeLists.txt` using *Open File or Project...* in Qt Creator and select the Android kit.
 13. In Qt Creator's CMake parameters, set `Qt6LinguistTools_DIR` to `$HOME/opt/qt-android/6.10.2/gcc_64/lib/cmake/Qt6LinguistTools`. Replace `$HOME` manually with your home directory, and adjust the prefix and version to match your Qt installation.
 14. If you've configured the OpenSSL path in Qt Creator under *SDKs* → *Android* → *Android OpenSSL Settings* → *OpenSSL binaries location*, set the CMake parameter `ANDROID_SSL_PATH` to the directory shown in the GUI. This reuses Qt Creator's OpenSSL installation; leaving `ANDROID_SSL_PATH` empty makes CMake download it using CPM instead.
-15. Run CMake and build the project as usual.
-16. After a successful debug build, you'll get an APK file in `src/android-build-stellarium/build/outputs/apk/debug/android-build-stellarium-debug.apk` relative to the build directory.
-17. After you install the APK, don't forget to also copy Stellarium's data to the device. The assets are not included in the APK to make updates easier, so the app requires file management permissions.
+15. Run CMake and build the project as usual. For command-line builds, run `cmake --build <build-directory> --target apk` to produce the APK.
+16. After a successful debug build, the APK is under `src/android-build/build/outputs/apk/debug/` relative to the build directory. If `QT_USE_TARGET_ANDROID_BUILD_DIR` is enabled, use `src/android-build-stellarium/build/outputs/apk/debug/` instead. Release APKs are under the corresponding `release/` directory and must be signed before distribution.
+17. Install the APK. 
 
-    One way to collect all the necessary assets is to build Stellarium for the host machine, install somewhere (e.g. in `~/opt/stellarium`), and use `adb`:
-    ```bash
-    adb push ~/opt/stellarium/share/stellarium /storage/emulated/0/
-    ```
+Android builds collect the existing runtime-data installation rules into the `RuntimeData` component and stage them under `src/android-package-stellarium/assets/stellarium/`. This includes generated files such as the Moon model and, when `ENABLE_NLS` and `ENABLE_PODIR` are enabled, the compiled `.qm` translations. Resource staging runs before the application/deployment targets, and resource-only changes regenerate the APK without relinking native code.
+
+The custom `android/build.gradle` preserves resource names and bytes through the Android assets merge step. This is required because Gradle would otherwise automatically decompress and rename `.gz` files used by the location database and planet models.
+
+The app reads packaged data from `assets:/stellarium`. Settings, user overrides, and downloaded catalogues stay in the app-private `files/.stellarium` directory, retaining the directory used by earlier Android builds. Packaged data is read-only and upgrades do not replace user settings.
 
 ### Supported CMake parameters
 

@@ -1,3 +1,8 @@
+Unreleased
+- Android: Bundle runtime resources and translations in APK assets, preserve
+  compressed data files during packaging, and use app-private storage without
+  requesting broad file management permissions.
+
 26.3 [2026-09-28]
 Glad to announce the release of Stellarium 26.3 for all platforms. 
 This is our third release in 2026 with exciting features and many 

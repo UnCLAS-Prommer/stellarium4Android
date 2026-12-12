@@ -573,12 +573,6 @@ IF(ENABLE_GPS OR USE_PLUGIN_TELESCOPECONTROL)
      SET(STELLARIUM_QT_LIBRARIES ${STELLARIUM_QT_LIBRARIES} Qt${QT_VERSION_MAJOR}::SerialPort)
 ENDIF()
 
-IF(ANDROID AND TARGET Qt${QT_VERSION_MAJOR}::CorePrivate)
-     # main.cpp uses QtAndroidPrivate (QtCore private headers) to request
-     # MANAGE_EXTERNAL_STORAGE; linking CorePrivate provides the include path.
-     SET(STELLARIUM_QT_LIBRARIES ${STELLARIUM_QT_LIBRARIES} Qt${QT_VERSION_MAJOR}::CorePrivate)
-ENDIF()
-
 IF(ENABLE_SPOUT AND SPOUT_LIBRARY_DLL)
      # automatically copy the spout .dll to the binary directory, if possible
      CONFIGURE_FILE(${SPOUT_LIBRARY_DLL} ${CMAKE_CURRENT_BINARY_DIR} COPYONLY)
@@ -616,6 +610,10 @@ IF(ANDROID)
 ENDIF()
 
 # Main executable/library setup
+SET(stellarium_qt_options)
+IF(ANDROID AND Qt6_FOUND)
+     SET(stellarium_qt_options MANUAL_FINALIZATION)
+ENDIF()
 IF(GENERATE_STELMAINLIB)
      ADD_LIBRARY(stelMain SHARED ${stellarium_lib_SRCS} ${stellarium_RES_CXX})
      TARGET_LINK_LIBRARIES(stelMain PUBLIC ${STELMAIN_DEPS})
@@ -624,7 +622,7 @@ IF(GENERATE_STELMAINLIB)
      IF(${QT_VERSION_MAJOR} EQUAL "5")
           ADD_EXECUTABLE(stellarium WIN32 ${stellarium_exe_SRCS})
      ELSE()
-          qt_add_executable(stellarium WIN32 ${stellarium_exe_SRCS})
+          qt_add_executable(stellarium WIN32 ${stellarium_qt_options} ${stellarium_exe_SRCS})
      ENDIF()
      #stelMain should be after the plug-ins, otherwise the build crashes
      TARGET_LINK_LIBRARIES(stellarium PUBLIC stelMain ${winMMLib})
@@ -634,7 +632,7 @@ ELSE()
      IF(${QT_VERSION_MAJOR} EQUAL "5")
           ADD_EXECUTABLE(stellarium WIN32 ${stellarium_exe_SRCS})
      ELSE()
-          qt_add_executable(stellarium WIN32 ${stellarium_exe_SRCS})
+          qt_add_executable(stellarium WIN32 ${stellarium_qt_options} ${stellarium_exe_SRCS})
      ENDIF()
      TARGET_LINK_LIBRARIES(stellarium PUBLIC ${winMMLib} ${STELMAIN_DEPS} stelMain)
 
@@ -642,7 +640,33 @@ ELSE()
           SET_TARGET_PROPERTIES(stellarium PROPERTIES LINK_FLAGS " -framework Cocoa -framework OpenGL")
      ENDIF()
 ENDIF()
-SET_TARGET_PROPERTIES(stellarium PROPERTIES QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_SOURCE_DIR}/android")
+IF(ANDROID)
+     SET(STELLARIUM_ANDROID_PACKAGE_DIR "${CMAKE_CURRENT_BINARY_DIR}/android-package-stellarium")
+     SET(STELLARIUM_ANDROID_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/android-build")
+     IF(QT_USE_TARGET_ANDROID_BUILD_DIR)
+          SET(STELLARIUM_ANDROID_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/android-build-stellarium")
+     ENDIF()
+     SET_TARGET_PROPERTIES(stellarium PROPERTIES
+          QT_ANDROID_PACKAGE_SOURCE_DIR "${STELLARIUM_ANDROID_PACKAGE_DIR}")
+
+     ADD_CUSTOM_TARGET(stellarium_android_resources
+          COMMAND "${CMAKE_COMMAND}"
+               "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+               "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+               "-DPACKAGE_DIR=${STELLARIUM_ANDROID_PACKAGE_DIR}"
+               "-DANDROID_BUILD_DIR=${STELLARIUM_ANDROID_BUILD_DIR}"
+               "-DDATA_DIR=${SDATALOC}"
+               "-DCONFIG=$<CONFIG>"
+               -P "${CMAKE_SOURCE_DIR}/cmake/StageAndroidResources.cmake"
+          BYPRODUCTS "${STELLARIUM_ANDROID_PACKAGE_DIR}/resources.stamp"
+          COMMENT "Staging Stellarium runtime data for Android"
+          VERBATIM
+     )
+     IF(ENABLE_NLS AND ENABLE_PODIR)
+          ADD_DEPENDENCIES(stellarium_android_resources translations)
+     ENDIF()
+     ADD_DEPENDENCIES(stellarium stellarium_android_resources)
+ENDIF()
 
 IF(ANDROID AND NOT ("${ANDROID_SSL_PATH}" STREQUAL "NONE"))
      IF(ANDROID_SSL_PATH)
@@ -1041,3 +1065,12 @@ IF(ENABLE_TESTING)
           ENVIRONMENT "STELLARIUM_DATA_ROOT=${PROJECT_SOURCE_DIR}")
 
 ENDIF (ENABLE_TESTING)
+
+IF(ANDROID AND Qt6_FOUND)
+     # Finalize here so resource-only changes can invalidate Qt's APK/AAR outputs.
+     qt_finalize_executable(stellarium)
+     ADD_CUSTOM_COMMAND(OUTPUT "${STELLARIUM_ANDROID_BUILD_DIR}/stellarium.apk" APPEND
+          DEPENDS "${STELLARIUM_ANDROID_PACKAGE_DIR}/resources.stamp")
+     ADD_CUSTOM_COMMAND(OUTPUT "${STELLARIUM_ANDROID_BUILD_DIR}/stellarium.aar" APPEND
+          DEPENDS "${STELLARIUM_ANDROID_PACKAGE_DIR}/resources.stamp")
+ENDIF()

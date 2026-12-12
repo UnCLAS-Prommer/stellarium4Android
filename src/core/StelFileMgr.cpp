@@ -61,6 +61,9 @@ void StelFileMgr::init()
 #elif defined(Q_OS_HAIKU)
 	// Use system settings dir
 	userDir = QDir::homePath() + "/config/settings/Stellarium";
+#elif defined(Q_OS_ANDROID)
+	// Keep the existing private directory name so upgrades retain user settings.
+	userDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/.stellarium";
 #else
 	userDir = QDir::homePath() + "/.stellarium";
 #endif
@@ -109,13 +112,7 @@ void StelFileMgr::init()
 	searchPaths += QProcessEnvironment::systemEnvironment().value("STELLARIUM_DATA_ROOT", ".");
 
 #if defined(Q_OS_ANDROID)
-	searchPaths += "assets:";
-	for (QFileInfo info : QDir("/storage").entryInfoList(QDir::Dirs|QDir::NoDotDot))
-	{
-		searchPaths += info.absoluteFilePath() + "/stellarium";
-		searchPaths += info.absoluteFilePath() + "/0/stellarium";
-	}
-	searchPaths += "/sdcard/stellarium";
+	searchPaths += "assets:/stellarium";
 #elif (defined(Q_OS_MACOS) && !defined(PKGSRC))
 	QString relativePath = "/../Resources";
 	if (QCoreApplication::applicationDirPath().contains("src")) {
