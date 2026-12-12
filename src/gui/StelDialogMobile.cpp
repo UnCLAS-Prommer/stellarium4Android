@@ -9,7 +9,63 @@
 #include "StelMainView.hpp"
 
 #include <QAbstractButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QScroller>
+#include <QScrollPrepareEvent>
 #include <QShortcut>
+
+namespace
+{
+// Both scrollers receive the press. Let the page handle it only if the
+// nested viewport under the finger has no content to scroll.
+class NestedScrollRouter : public QObject
+{
+public:
+	NestedScrollRouter(QScrollArea* page, QAbstractScrollArea* child)
+		: QObject(child), page(page), child(child)
+	{
+		page->viewport()->installEventFilter(this);
+		child->viewport()->installEventFilter(this);
+	}
+
+protected:
+	bool eventFilter(QObject* watched, QEvent* event) override
+	{
+		if (event->type() != QEvent::ScrollPrepare)
+			return false;
+
+		auto* prepare = static_cast<QScrollPrepareEvent*>(event);
+		auto* viewport = child->viewport();
+		const bool canScroll = child->verticalScrollBar()->maximum() > 0;
+		if (watched == page->viewport())
+		{
+			const QPoint pos = viewport->mapFrom(page->viewport(), prepare->startPos().toPoint());
+			if (!canScroll || !viewport->isVisible() || !viewport->rect().contains(pos))
+				return false;
+		}
+		else if (canScroll)
+			return false;
+
+		prepare->ignore();
+		return true;
+	}
+
+private:
+	QScrollArea* page;
+	QAbstractScrollArea* child;
+};
+}
+
+void StelDialogMobile::enableTouchScrolling(QScrollArea* page, const QList<QAbstractScrollArea*>& children)
+{
+	QScroller::grabGesture(page->viewport(), QScroller::TouchGesture);
+	for (auto* child : children)
+	{
+		QScroller::grabGesture(child->viewport(), QScroller::TouchGesture);
+		new NestedScrollRouter(page, child);
+	}
+}
 
 StelDialogMobile::~StelDialogMobile()
 {

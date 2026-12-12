@@ -28,8 +28,6 @@
 #ifdef STELLARIUM_GUI_MODE_ANDROID
 #include "ui_locationDialogGuiAndroid.h"
 #include <QScrollBar>
-#include <QScrollPrepareEvent>
-#include <QScroller>
 #else
 #include "ui_locationDialogGui.h"
 #endif
@@ -65,64 +63,6 @@ void lockHorizontalScrolling(QAbstractScrollArea* area)
 			horizontalBar->setRange(0, 0);
 	});
 }
-
-//! Arbitrates the two nested scroll layers of the mobile location dialog: the
-//! dialog body (page) and the city list inside it.
-//!
-//! QScroller grabs the gesture on the scroll area, which also receives the
-//! presses delivered to its children, so without arbitration the page would
-//! scroll even when the drag starts on the city list. A flick that starts on the
-//! list is therefore routed to the list only; anywhere else the page scrolls.
-//! When the list has nothing to scroll, the page takes the gesture over so that
-//! a short list does not swallow it.
-class NestedScrollRouter : public QObject
-{
-public:
-	NestedScrollRouter(QScrollArea* page, QListView* list, QObject* parent)
-		: QObject(parent)
-		, page(page)
-		, list(list)
-	{
-		page->viewport()->installEventFilter(this);
-		list->viewport()->installEventFilter(this);
-	}
-
-protected:
-	bool eventFilter(QObject* watched, QEvent* event) override
-	{
-		if (event->type() == QEvent::ScrollPrepare)
-		{
-			QScrollPrepareEvent* prepare = static_cast<QScrollPrepareEvent*>(event);
-			const bool listCanScroll = list->verticalScrollBar()->maximum() > 0;
-			if (watched == page->viewport())
-			{
-				// The scroller sends the prepare event before the drag is analysed,
-				// with the press position in viewport coordinates.
-				if (listCanScroll && cityListRect().contains(prepare->startPos().toPoint()))
-				{
-					prepare->ignore();
-					return true;
-				}
-			}
-			else if (watched == list->viewport() && !listCanScroll)
-			{
-				prepare->ignore();
-				return true;
-			}
-		}
-		return QObject::eventFilter(watched, event);
-	}
-
-private:
-	QRect cityListRect() const
-	{
-		QWidget* listViewport = list->viewport();
-		return QRect(listViewport->mapTo(page->viewport(), QPoint(0, 0)), listViewport->size());
-	}
-
-	QScrollArea* page;
-	QListView* list;
-};
 }
 #endif // STELLARIUM_GUI_MODE_ANDROID
 
@@ -203,16 +143,9 @@ void LocationDialog::createDialogContent()
 	ui->citiesListView->setModel(proxyModel);
 
 #ifdef STELLARIUM_GUI_MODE_ANDROID
-	// The mobile layout has two nested scroll layers: the dialog body (page) and
-	// the city list. Both must be flick-scrollable on touch, which is why they
-	// are grabbed explicitly instead of relying on the (off by default) global
-	// kinetic scrolling option. NestedScrollRouter decides which one follows a
-	// drag, and both are locked to vertical scrolling.
 	lockHorizontalScrolling(ui->scrollArea);
 	lockHorizontalScrolling(ui->citiesListView);
-	QScroller::grabGesture(ui->scrollArea->viewport(), QScroller::TouchGesture);
-	QScroller::grabGesture(ui->citiesListView->viewport(), QScroller::TouchGesture);
-	new NestedScrollRouter(ui->scrollArea, ui->citiesListView, dialog);
+	enableTouchScrolling(ui->scrollArea, {ui->citiesListView});
 #else
 	// Kinetic scrolling
 	kineticScrollingList << ui->citiesListView;

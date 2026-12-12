@@ -9,6 +9,9 @@
 #include "StelDialog.hpp"
 
 #ifdef STELLARIUM_GUI_MODE_ANDROID
+class QAbstractScrollArea;
+class QScrollArea;
+
 //! Fullscreen modal dialog for mobile forms displayed outside the graphics scene.
 class StelDialogMobile : public StelDialog
 {
@@ -23,6 +26,8 @@ public slots:
 protected:
 	//! Call once from createDialogContent() to share navigation with the system Back key.
 	void setBackButton(QAbstractButton* button);
+	//! Route a flick to the page or the scrollable list or text under the finger.
+	void enableTouchScrolling(QScrollArea* page, const QList<QAbstractScrollArea*>& children = {});
 	virtual void mobileBack() { close(); }
 	//! Reset page navigation before each presentation.
 	virtual void prepareToShow() {}
