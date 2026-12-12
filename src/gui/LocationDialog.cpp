@@ -26,10 +26,7 @@
 #include "StelMovementMgr.hpp"
 #include "StelObjectMgr.hpp"
 #ifdef STELLARIUM_GUI_MODE_ANDROID
-#include "StelMainView.hpp"
 #include "ui_locationDialogGuiAndroid.h"
-#include <QDialog>
-#include <QShortcut>
 #include <QScrollBar>
 #include <QScrollPrepareEvent>
 #include <QScroller>
@@ -130,7 +127,7 @@ private:
 #endif // STELLARIUM_GUI_MODE_ANDROID
 
 LocationDialog::LocationDialog(QObject* parent)
-	: StelDialog("Location", parent)
+	: StelDialogMobile("Location", parent)
 	, isEditingNew(false)
 	, allModel(nullptr)
 	, pickedModel(nullptr)
@@ -144,54 +141,8 @@ LocationDialog::LocationDialog(QObject* parent)
 
 LocationDialog::~LocationDialog()
 {
-#ifdef STELLARIUM_GUI_MODE_ANDROID
-	delete dialog;
-#endif
 	delete ui;
 }
-
-#ifdef STELLARIUM_GUI_MODE_ANDROID
-void LocationDialog::setVisible(bool visible)
-{
-	if (visible && !dialog)
-	{
-		auto& view = StelMainView::getInstance();
-		dialog = new QDialog(&view, Qt::Dialog | Qt::FramelessWindowHint);
-		dialog->setWindowModality(Qt::WindowModal);
-		dialog->setAttribute(Qt::WA_ContentsMarginsRespectsSafeArea);
-		createDialogContent();
-		connect(this, &LocationDialog::visibleChanged, &view, &StelMainView::setSkyRenderingPaused);
-		connect(&StelApp::getInstance(), &StelApp::visionNightModeChanged,
-		        this, &LocationDialog::updateNightModeProperty);
-		updateNightModeProperty(StelApp::getInstance().getVisionModeNight());
-
-		// Android may leave focus on the sky window until the first tap.
-		auto* back = new QShortcut(dialog);
-		back->setKeys({QKeySequence(Qt::Key_Back), QKeySequence(Qt::Key_Escape)});
-		back->setContext(Qt::ApplicationShortcut);
-		back->setAutoRepeat(false);
-		connect(back, &QShortcut::activated, this, &StelDialog::close);
-		connect(dialog, &QDialog::finished, this, [this] {
-			StelMainView::getInstance().focusSky();
-			StelApp::getInstance().getCore()->setClearSkyOnce();
-			emit visibleChanged(false);
-		});
-	}
-	if (!dialog || dialog->isVisible() == visible)
-		return;
-	if (!visible)
-	{
-		dialog->reject();
-		return;
-	}
-
-	if (auto* gui = dynamic_cast<StelGui*>(StelApp::getInstance().getGui()))
-		dialog->setStyleSheet(gui->getStelStyle().qtStyleSheet);
-	dialog->showFullScreen();
-	ui->locationBackButton->setFocus();
-	emit visibleChanged(true);
-}
-#endif
 
 void LocationDialog::retranslate()
 {
@@ -218,6 +169,9 @@ void LocationDialog::styleChanged(const QString &style)
 // Initialize the dialog widgets and connect the signals/slots
 void LocationDialog::createDialogContent()
 {
+#ifdef STELLARIUM_GUI_MODE_ANDROID
+	dialog->setAttribute(Qt::WA_ContentsMarginsRespectsSafeArea);
+#endif
 	// We try to directly connect to the observer slots as much as we can
 	ui->setupUi(dialog);
 
@@ -278,7 +232,7 @@ void LocationDialog::createDialogContent()
 
 	// Connect all the QT signals
 #ifdef STELLARIUM_GUI_MODE_ANDROID
-	connect(ui->locationBackButton, &QToolButton::clicked, this, &StelDialog::close);
+	setBackButton(ui->locationBackButton);
 #else
 	connect(ui->titleBar, &TitleBar::closeClicked, this, &StelDialog::close);
 	connect(ui->titleBar, &TitleBar::movedTo, this, &LocationDialog::handleMovedTo);

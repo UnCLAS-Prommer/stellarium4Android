@@ -21,7 +21,7 @@
 #define LOCATIONDIALOG_HPP
 
 #include <QObject>
-#include "StelDialog.hpp"
+#include "StelDialogMobile.hpp"
 
 class Ui_locationDialogForm;
 class QModelIndex;
@@ -29,7 +29,7 @@ class QSortFilterProxyModel;
 class QStringListModel;
 class StelLocation;
 
-class LocationDialog : public StelDialog
+class LocationDialog : public StelDialogMobile
 {
 	Q_OBJECT
 public:
@@ -37,9 +37,7 @@ public:
 	~LocationDialog() override;
 
 public slots:
-#ifdef STELLARIUM_GUI_MODE_ANDROID
-	void setVisible(bool visible) override;
-#else
+#ifndef STELLARIUM_GUI_MODE_ANDROID
 	//! Apply application style change
 	void styleChanged(const QString &style) override;
 #endif

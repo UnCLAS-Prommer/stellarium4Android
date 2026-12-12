@@ -403,6 +403,10 @@ IF(STELLARIUM_GUI_MODE STREQUAL "Standard")
      # Mobile forms share their controller and widget names with the desktop forms.
      IF(STELLARIUM_GUI_MODE_ANDROID)
           ADD_DEFINITIONS(-DSTELLARIUM_GUI_MODE_ANDROID)
+          LIST(APPEND stellarium_gui_SRCS
+               gui/StelDialogMobile.hpp
+               gui/StelDialogMobile.cpp
+          )
           SET(stellarium_UIS
                gui/locationDialogGuiAndroid.ui
                gui/configurationDialogAndroid.ui

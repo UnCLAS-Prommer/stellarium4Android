@@ -23,7 +23,7 @@
 #include <QObject>
 #include <QNetworkReply>
 #include <QFile>
-#include "StelDialog.hpp"
+#include "StelDialogMobile.hpp"
 
 class Ui_configurationDialogForm;
 class QSettings;
@@ -34,7 +34,7 @@ class StelGui;
 class CustomDeltaTEquationDialog;
 class ConfigureScreenshotsDialog;
 
-class ConfigurationDialog : public StelDialog
+class ConfigurationDialog : public StelDialogMobile
 {
 	Q_OBJECT
 public:
@@ -43,9 +43,6 @@ public:
 
 public slots:
 	void retranslate() override;
-#ifdef STELLARIUM_GUI_MODE_ANDROID
-	void setVisible(bool visible) override;
-#endif
 
 protected:
 	//! Initialize the dialog widgets and connect the signals/slots
@@ -54,7 +51,8 @@ protected:
 
 private:
 #ifdef STELLARIUM_GUI_MODE_ANDROID
-	void mobileBack();
+	void prepareToShow() override;
+	void mobileBack() override;
 	void updateMobileTitle();
 #endif
 	//! Contains the parsed content of the starsConfig.json file

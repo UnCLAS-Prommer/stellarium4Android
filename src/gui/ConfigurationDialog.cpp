@@ -72,7 +72,6 @@
 #ifdef STELLARIUM_GUI_MODE_ANDROID
 #include <QScrollArea>
 #include <QScroller>
-#include <QShortcut>
 #include <QToolButton>
 #endif
 
@@ -91,7 +90,7 @@ public:
 };
 
 ConfigurationDialog::ConfigurationDialog(StelGui* agui, QObject* parent)
-	: StelDialog("Configuration", parent)
+	: StelDialogMobile("Configuration", parent)
 	, isDownloadingStarCatalog(false)
 	, nextStarCatalogToDownloadIndex(0)
 	, starCatalogsCount(0)
@@ -109,9 +108,6 @@ ConfigurationDialog::ConfigurationDialog(StelGui* agui, QObject* parent)
 
 ConfigurationDialog::~ConfigurationDialog()
 {
-#ifdef STELLARIUM_GUI_MODE_ANDROID
-	delete dialog;
-#endif
 	delete ui;
 	ui = Q_NULLPTR;
 	delete customDeltaTEquationDialog;
@@ -137,42 +133,9 @@ void ConfigurationDialog::updateMobileTitle()
 	ui->configurationTitle->setText(row < 0 ? q_("Configuration") : ui->configurationMenu->item(row)->text());
 }
 
-void ConfigurationDialog::setVisible(bool visible)
+void ConfigurationDialog::prepareToShow()
 {
-	if (visible && !dialog)
-	{
-		dialog = new QDialog(&StelMainView::getInstance(), Qt::Dialog | Qt::FramelessWindowHint);
-		dialog->setWindowModality(Qt::WindowModal);
-		createDialogContent();
-		connect(this, &ConfigurationDialog::visibleChanged, &StelMainView::getInstance(),
-		        &StelMainView::setSkyRenderingPaused);
-		connect(&StelApp::getInstance(), &StelApp::visionNightModeChanged,
-		        this, &ConfigurationDialog::updateNightModeProperty);
-		updateNightModeProperty(StelApp::getInstance().getVisionModeNight());
-		auto* back = new QShortcut(dialog);
-		back->setKeys({QKeySequence(Qt::Key_Back), QKeySequence(Qt::Key_Escape)});
-		// Android can return focus to the sky window until the first tap in this modal dialog.
-		back->setContext(Qt::ApplicationShortcut);
-		back->setAutoRepeat(false);
-		connect(back, &QShortcut::activated, this, &ConfigurationDialog::mobileBack);
-		connect(dialog, &QDialog::finished, this, [this] {
-			StelMainView::getInstance().focusSky();
-			StelApp::getInstance().getCore()->setClearSkyOnce();
-			emit visibleChanged(false);
-		});
-	}
-	if (!dialog || dialog->isVisible() == visible)
-		return;
-	if (visible)
-	{
-		dialog->setStyleSheet(gui->getStelStyle().qtStyleSheet);
-		ui->configurationStackedWidget->setCurrentWidget(ui->page_Menu);
-		dialog->showFullScreen();
-		ui->configurationBackButton->setFocus();
-		emit visibleChanged(true);
-	}
-	else
-		dialog->reject();
+	ui->configurationStackedWidget->setCurrentWidget(ui->page_Menu);
 }
 #endif
 
@@ -237,7 +200,7 @@ void ConfigurationDialog::createDialogContent()
 		ui->configurationStackedWidget->setCurrentIndex(ui->configurationMenu->row(item) + 1);
 	});
 	connect(ui->configurationStackedWidget, &QStackedWidget::currentChanged, this, &ConfigurationDialog::updateMobileTitle);
-	connect(ui->configurationBackButton, &QToolButton::clicked, this, &ConfigurationDialog::mobileBack);
+	setBackButton(ui->configurationBackButton);
 	QScroller::grabGesture(ui->configurationMenu->viewport(), QScroller::TouchGesture);
 	for (auto* area : ui->configurationStackedWidget->findChildren<QScrollArea*>())
 		QScroller::grabGesture(area->viewport(), QScroller::TouchGesture);
