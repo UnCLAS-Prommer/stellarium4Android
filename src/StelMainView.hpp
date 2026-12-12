@@ -32,6 +32,7 @@ class QOpenGLDebugMessage;
 #include "VecMath.hpp"
 #include "StelApp.hpp"
 
+class StelFrameTimer;
 class StelGLWidget;
 class StelGraphicsScene;
 class QMoveEvent;
@@ -382,7 +383,7 @@ private:
 	float maxfps;
 	//! The minimum desired time between frames, in milliseconds.
 	int minTimeBetweenFrames;
-	QTimer* fpsTimer;
+	StelFrameTimer* fpsTimer;
 
 	//! A timer that resets the screensaver when CLI option --no-screensaver (or -F) is given.
 	QTimer* screensaverInhibitorTimer;
