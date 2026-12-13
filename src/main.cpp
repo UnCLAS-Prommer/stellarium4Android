@@ -197,6 +197,15 @@ int main(int argc, char **argv)
 	QGuiApplication::setDesktopFileName("org.stellarium.Stellarium");
 
 	QCoreApplication::setAttribute(Qt::AA_CompressHighFrequencyEvents);
+#if defined(Q_OS_ANDROID) && defined(STELLARIUM_GUI_MODE_ANDROID)
+	// Textures loaded from fullscreen dialogs must be visible to the sky widget.
+	// Qt 6.8 creates the share context during QApplication construction.
+	auto initialFormat = StelMainView::getDesiredGLFormat(nullptr);
+	// Keep Qt's default swap interval until the user's vsync setting is available.
+	initialFormat.setSwapInterval(QSurfaceFormat::defaultFormat().swapInterval());
+	QSurfaceFormat::setDefaultFormat(initialFormat);
+	QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+#endif
 	// Support high DPI pixmaps and fonts
 #if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
 	QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps, true);
@@ -408,7 +417,9 @@ int main(int argc, char **argv)
 	Q_ASSERT(confSettings);
 	qInfo().noquote() << "Config file:" << QDir::toNativeSeparators(configFileFullPath);
 
-	QSurfaceFormat::setDefaultFormat(StelMainView::getDesiredGLFormat(confSettings));
+	const auto glFormat = StelMainView::getDesiredGLFormat(confSettings);
+	if (glFormat != QSurfaceFormat::defaultFormat())
+		QSurfaceFormat::setDefaultFormat(glFormat);
 
 	#ifdef ENABLE_SCRIPTING
 	QString outputFile = StelFileMgr::getUserDir()+"/output.txt";
