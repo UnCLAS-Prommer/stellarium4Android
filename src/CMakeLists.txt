@@ -597,6 +597,9 @@ IF(WIN32 AND NOT MSVC)
      SET(STELMAIN_DEPS ${STELMAIN_DEPS} wbemuuid ole32 oleaut32 dxgi)
 ENDIF()
 
+IF(ANDROID OR ENABLE_TESTING)
+     ADD_SUBDIRECTORY(core/pointing)
+ENDIF()
 IF(ANDROID)
      SET(stellarium_exe_SRCS
           ${stellarium_exe_SRCS}
