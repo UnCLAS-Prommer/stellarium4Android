@@ -221,3 +221,5 @@ IF(USE_PLUGIN_TELESCOPECONTROL AND ENABLE_INDI)
         target_link_libraries(indiclient ${ZLIB_LIBRARIES})
     endif()
 ENDIF()
+
+add_subdirectory(wmm)
