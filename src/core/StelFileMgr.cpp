@@ -61,6 +61,9 @@ void StelFileMgr::init()
 #elif defined(Q_OS_HAIKU)
 	// Use system settings dir
 	userDir = QDir::homePath() + "/config/settings/Stellarium";
+#elif defined(Q_OS_ANDROID)
+	// HOME can be unset on Android, in which case QDir::homePath() returns "/".
+	userDir = QStandardPaths::writableLocation(QStandardPaths::HomeLocation) + "/.stellarium";
 #else
 	userDir = QDir::homePath() + "/.stellarium";
 #endif
