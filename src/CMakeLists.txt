@@ -796,6 +796,12 @@ IF(ENABLE_TESTING)
      ADD_CUSTOM_TARGET(buildTests)
      SET_TARGET_PROPERTIES(buildTests PROPERTIES FOLDER "src/tests")
 
+     ADD_EXECUTABLE(testPointing tests/testPointing.cpp)
+     TARGET_LINK_LIBRARIES(testPointing PRIVATE stelPointing)
+     ADD_DEPENDENCIES(buildTests testPointing)
+     ADD_TEST(NAME testPointing COMMAND testPointing "${CMAKE_CURRENT_SOURCE_DIR}/tests/WMM2025_TestValues.txt")
+     SET_TARGET_PROPERTIES(testPointing PROPERTIES FOLDER "src/tests")
+
      SET(tests_testDates_SRCS
           tests/testDates.hpp
           tests/testDates.cpp

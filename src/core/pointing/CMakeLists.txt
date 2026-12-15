@@ -10,6 +10,7 @@ add_custom_command(OUTPUT "${coefficients}"
     VERBATIM)
 
 add_library(stelPointing STATIC
-    WorldMagneticModel.cpp WorldMagneticModel.hpp "${coefficients}")
+    WorldMagneticModel.cpp WorldMagneticModel.hpp "${coefficients}"
+    AttitudeEstimator.cpp AttitudeEstimator.hpp)
 target_include_directories(stelPointing PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-target_link_libraries(stelPointing PRIVATE NOAA::WMM)
+target_link_libraries(stelPointing PUBLIC Qt${QT_VERSION_MAJOR}::Gui PRIVATE NOAA::WMM)
