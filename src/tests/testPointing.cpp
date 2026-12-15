@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "AttitudeEstimator.hpp"
+#include "PointingManager.hpp"
 #include <cmath>
 #include <fstream>
 #include <iostream>
 #include <limits>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace
 {
@@ -28,6 +30,70 @@ void near(double actual, double expected, double tolerance = 1.e-5)
 		std::cerr << "Expected " << expected << ", got " << actual << '\n';
 		throw std::runtime_error("Out of tolerance");
 	}
+}
+
+class MockSensors final : public ISensorProvider
+{
+public:
+	bool start(std::shared_ptr<ISensorSink> target) override
+	{
+		if (failStart) return false;
+		sink = std::move(target);
+		return true;
+	}
+	void stop() override { sink.reset(); }
+	bool isRunning() const override { return bool(sink); }
+
+	bool failStart = false;
+	std::shared_ptr<ISensorSink> sink;
+};
+
+void testPointingManager()
+{
+	auto provider = std::make_unique<MockSensors>();
+	auto* sensors = provider.get();
+	PointingManager manager(std::move(provider));
+	manager.configureMagneticReference(reference);
+	sensors->failStart = true;
+	check(!manager.startSensors() && !manager.isRunning(), "Failed start reported success");
+	sensors->failStart = false;
+	check(manager.startSensors() && !manager.isReady(), "Expected pending registration");
+	auto first = sensors->sink;
+	check(manager.startSensors() && first == sensors->sink, "Duplicate start replaced the session");
+	first->sensorsReady();
+	Pose pose;
+	check(manager.isReady() && !manager.pose(0, pose), "Registration should precede calibration");
+	auto feed = [](ISensorSink& sink, qint64 startTime = 0)
+	{
+		for (int i = 1; i <= 150; ++i)
+		{
+			sink.gameRotation(upright, startTime + i * step);
+			sink.magnetometer(north, startTime + i * step);
+		}
+	};
+	feed(*first);
+	check(manager.pose(0, pose), "Manager failed to calibrate");
+	near(pose.forward.y(), 1.);
+	manager.applyRollPreservingOffset(10. * rad, 0.);
+	check(manager.pose(0, pose), "Missing adjusted pose");
+	const auto adjusted = pose.forward;
+	near(adjusted.y(), std::cos(10. * rad));
+
+	manager.stopSensors();
+	manager.applyRollPreservingOffset(15. * rad, 0.); // Ignore drags while stopped.
+	check(!manager.isRunning() && !manager.isReady() && !manager.pose(0, pose), "Stale stopped pose");
+	check(manager.startSensors(), "Resume failed");
+	first->sensorsReady();
+	check(!manager.isReady(), "Late registration reached the new session");
+	sensors->sink->sensorsReady();
+	feed(*first, 150 * step);
+	check(!manager.pose(0, pose), "Previous calibration leaked into the new session");
+	feed(*sensors->sink);
+	check(manager.pose(0, pose), "Resume lost the magnetic field");
+	near((pose.forward - adjusted).length(), 0.);
+	sensors->stop(); // Simulate a worker exiting unexpectedly.
+	check(!manager.isReady() && !manager.pose(0, pose), "Provider failure left a stale pose");
+	check(manager.startSensors() && !manager.isReady(), "Recovery skipped registration");
 }
 
 void testModel(const char* path)
@@ -361,6 +427,7 @@ int main(int argc, char** argv)
 	{
 		check(argc == 2, "Expected the NOAA WMM test file");
 		testModel(argv[1]);
+		testPointingManager();
 		testAlignment();
 		testHorizonAlignment();
 		testDelayedAlignment();

@@ -11,6 +11,11 @@ add_custom_command(OUTPUT "${coefficients}"
 
 add_library(stelPointing STATIC
     WorldMagneticModel.cpp WorldMagneticModel.hpp "${coefficients}"
-    AttitudeEstimator.cpp AttitudeEstimator.hpp)
+    AttitudeEstimator.cpp AttitudeEstimator.hpp
+    ISensorProvider.hpp PointingManager.cpp PointingManager.hpp)
 target_include_directories(stelPointing PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(stelPointing PUBLIC Qt${QT_VERSION_MAJOR}::Gui PRIVATE NOAA::WMM)
+if(ANDROID)
+    target_sources(stelPointing PRIVATE AndroidSensors.cpp AndroidSensors.hpp)
+    target_link_libraries(stelPointing PRIVATE android)
+endif()
