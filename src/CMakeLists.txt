@@ -601,6 +601,8 @@ IF(ANDROID OR ENABLE_TESTING)
      ADD_SUBDIRECTORY(core/pointing)
 ENDIF()
 IF(ANDROID)
+     LIST(APPEND stellarium_lib_SRCS core/StelMovementMgrAndroid.cpp)
+     LIST(APPEND STELMAIN_DEPS stelPointing)
      SET(stellarium_exe_SRCS
           ${stellarium_exe_SRCS}
           ${CMAKE_SOURCE_DIR}/android/AndroidManifest.xml

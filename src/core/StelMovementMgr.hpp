@@ -29,6 +29,11 @@
 #include <QTimer>
 #include <QCursor>
 #include <QEasingCurve>
+#ifdef Q_OS_ANDROID
+#include <QElapsedTimer>
+#include <memory>
+namespace Pointing { class PointingManager; }
+#endif
 
 //! @class Smoother
 //! Compute smooth animation for a given float value.
@@ -55,6 +60,12 @@ private:
 class StelMovementMgr : public StelModule
 {
 	Q_OBJECT
+#ifdef Q_OS_ANDROID
+	Q_PROPERTY(bool sensorPointing
+			READ isSensorPointing
+			WRITE setSensorPointing
+			NOTIFY sensorPointingChanged)
+#endif
 	Q_PROPERTY(bool equatorialMount
 		   READ getEquatorialMount
 		   WRITE setEquatorialMount
@@ -117,6 +128,19 @@ public:
 
 	StelMovementMgr(StelCore* core);
 	~StelMovementMgr() override;
+#ifdef Q_OS_ANDROID
+	//! Return whether sensor pointing is enabled, including during startup and calibration.
+	bool isSensorPointing() const { return pointing != nullptr; }
+
+	//! Enable or disable sensor pointing.
+	//! Enabling starts asynchronous sensor registration and calibration.
+	void setSensorPointing(bool enabled);
+
+	//! Handle a two-finger gesture while sensor pointing is enabled.
+	//! @param pinch A gesture in the Qt::GestureStarted or Qt::GestureUpdated state.
+	//! @return The zoom factor, or zero for a drag or an undecided gesture.
+	qreal handlePointingGesture(const class QPinchGesture& pinch);
+#endif
 
 	///////////////////////////////////////////////////////////////////////////
 	// Methods defined in the StelModule class
@@ -475,6 +499,10 @@ public slots:
 	}
 
 signals:
+#ifdef Q_OS_ANDROID
+	//! Emitted when sensor pointing is enabled or disabled.
+	void sensorPointingChanged(bool enabled);
+#endif
 	//! Emitted when the tracking property changes
 	void flagTrackingChanged(bool b);
 	void equatorialMountChanged(bool b);
@@ -501,6 +529,30 @@ private slots:
 	void bindingFOVActions();
 
 private:
+#ifdef Q_OS_ANDROID
+	//! How the current two-finger gesture affects the view.
+	enum class PointingGesture
+	{
+		Undecided,
+		Drag,
+		Zoom
+	};
+
+	void initSensorPointing(const QString& movementGroup);
+	void startPointingSensors();
+	void updatePointingLocation();
+	void updatePointingView();
+	void showPointingHint(const QString& message);
+
+	std::unique_ptr<Pointing::PointingManager> pointing;
+	QElapsedTimer sensorStartupTimer;
+	QElapsedTimer calibrationTimer;
+
+	PointingGesture pointingGesture = PointingGesture::Undecided;
+	QPointF gestureStart;
+
+	QList<int> pointingHints;
+#endif
 	double currentFov; // The current FOV in degrees
 	double initFov;    // The FOV at startup
 	double minFov;     // Minimum FOV in degrees

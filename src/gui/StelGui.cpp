@@ -340,6 +340,9 @@ void StelGui::init(QGraphicsWidget *atopLevelGraphicsWidget)
 	addButtonOnBottomBar("btPlanets", "actionShow_Planets_Labels", groupName);
 	// Buttons for manage other stuff
 	groupName = "060-othersGroup";
+#ifdef Q_OS_ANDROID
+	addButtonOnBottomBar("btSensorPointing", "actionSensorPointing", groupName);
+#endif
 	addButtonOnBottomBar("btEquatorialMount", "actionSwitch_Equatorial_Mount", groupName);
 
 	// A "special" buttons

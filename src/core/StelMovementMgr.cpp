@@ -45,6 +45,9 @@
 #include <QDebug>
 #include <QFont>
 #include <QFontMetrics>
+#ifdef Q_OS_ANDROID
+#include "pointing/PointingManager.hpp"
+#endif
 
 double Smoother::getValue() const
 {
@@ -191,6 +194,9 @@ void StelMovementMgr::init()
 	resetInitViewPos();
 
 	QString movementGroup = N_("Movement and Selection");
+#ifdef Q_OS_ANDROID
+	initSensorPointing(movementGroup);
+#endif
 	addAction("actionSwitch_Equatorial_Mount", N_("Miscellaneous"), N_("Switch between equatorial and azimuthal mount"), "equatorialMount", "Ctrl+M");
 	addAction("actionGoto_Selected_Object", movementGroup, N_("Center on selected object"), "tracking", "Space");
 	addAction("actionGoto_Deselection", movementGroup, N_("Deselect the selected object"), "deselection()", "Ctrl+Space");
@@ -385,6 +391,10 @@ bool StelMovementMgr::handleMouseMoves(int x, int y, Qt::MouseButtons)
 		if (hasDragged || (sqrtf(static_cast<float>((x-previousX)*(x-previousX) +(y-previousY)*(y-previousY)))>dragTriggerDistance))
 		{
 			hasDragged = true;
+#ifdef Q_OS_ANDROID
+			if (isSensorPointing())
+				return true;
+#endif
 			setFlagTracking(false);
 			dragView(previousX, previousY, x, y);
 			previousX = x;
@@ -1121,6 +1131,20 @@ void StelMovementMgr::updateMotion(double deltaTime)
 		deltaAlt = rateY*M_PI_180*deltaTime;
 	}
 
+#ifdef Q_OS_ANDROID
+	if (isSensorPointing())
+	{
+		// Explicit navigation (e.g. centering a search result) takes control back.
+		if (flagAutoMove || flagTracking || core->getCurrentProjectionType() == StelCore::ProjectionCylinderFill)
+			setSensorPointing(false);
+		else
+		{
+			updatePointingView();
+			updateAutoZoom(deltaTime);
+			return;
+		}
+	}
+#endif
 	updateVisionVector(deltaTime);
 	panView(deltaAz, deltaAlt);
 	updateAutoZoom(deltaTime);

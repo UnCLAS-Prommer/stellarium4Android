@@ -48,6 +48,8 @@
         <file>btEquatorialJ2000Grid-on.png</file>
         <file>btEquatorialMount-off.png</file>
         <file>btEquatorialMount-on.png</file>
+        <file>btSensorPointing-off.png</file>
+        <file>btSensorPointing-on.png</file>
         <file>btFlipHorizontal-off.png</file>
         <file>btFlipHorizontal-on.png</file>
         <file>btFlipVertical-off.png</file>

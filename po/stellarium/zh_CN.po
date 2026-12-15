@@ -6415,6 +6415,30 @@ msgstr "无描述"
 msgid "Switch between equatorial and azimuthal mount"
 msgstr "赤道仪/经纬仪切换"
 
+#: src/core/StelMovementMgrAndroid.cpp
+msgid "Point at the sky"
+msgstr "手机指向星空"
+
+#: src/core/StelMovementMgrAndroid.cpp
+msgid "Pointing sensors unavailable"
+msgstr "指向所需的传感器不可用"
+
+#: src/core/StelMovementMgrAndroid.cpp
+msgid "Select an observing location on Earth first"
+msgstr "请先选择地球上的观测地点"
+
+#: src/core/StelMovementMgrAndroid.cpp
+msgid "Calibrating north… Hold the phone steady, away from magnets."
+msgstr "正在校准真北方向，请远离磁性物体并拿稳手机。"
+
+#: src/core/StelMovementMgrAndroid.cpp
+msgid "Calibration failed. Move away from metal, wave the phone in a figure eight and retry."
+msgstr "校准失败。请远离金属物体，手持手机在空中画 8 字后重试。"
+
+#: src/core/StelMovementMgrAndroid.cpp
+msgid "Drag with two fingers to align the sky"
+msgstr "双指拖动星空可校准方位角和仰角"
+
 #: src/core/StelMovementMgr.cpp:195
 msgid "Center on selected object"
 msgstr "居中已选天体"

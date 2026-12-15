@@ -759,9 +759,14 @@ bool StelMainView::event(QEvent* event)
 		{
 			const bool startedOrUpdated = pinch->state() == Qt::GestureStarted ||
 			                              pinch->state() == Qt::GestureUpdated;
-			if (startedOrUpdated && (pinch->changeFlags() & QPinchGesture::ScaleFactorChanged))
+			if (startedOrUpdated)
 			{
-				const qreal zoom = pinch->scaleFactor();
+				qreal zoom = (pinch->changeFlags() & QPinchGesture::ScaleFactorChanged) ? pinch->scaleFactor() : 0.;
+#ifdef Q_OS_ANDROID
+				auto* movement = stelApp->getCore()->getMovementMgr();
+				if (movement->isSensorPointing())
+					zoom = movement->handlePointingGesture(*pinch);
+#endif
 				if (0.5 < zoom && zoom < 2)
 				{
 					StelApp::getInstance().handlePinch(zoom, true);
@@ -1648,6 +1653,11 @@ void StelMainView::thereWasAnEvent()
 
 bool StelMainView::needsMaxFPS() const
 {
+#ifdef Q_OS_ANDROID
+	const auto* movement = stelApp->getCore()->getMovementMgr();
+	if (movement && movement->isSensorPointing())
+		return true;
+#endif
 	const double now = StelApp::getTotalRunTime();
 
 	// Determines when the next display will need to be triggered

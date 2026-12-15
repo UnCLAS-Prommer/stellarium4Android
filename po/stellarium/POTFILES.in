@@ -40,6 +40,7 @@ src/core/StelSkyLayerMgr.cpp
 src/core/StelSkyCultureSkyPartition.cpp
 src/core/StelSkyCultureMgr.cpp
 src/core/StelMovementMgr.cpp
+src/core/StelMovementMgrAndroid.cpp
 src/core/SimbadSearcher.cpp
 src/core/StelLocaleMgr.cpp
 src/core/StelModuleMgr.cpp
