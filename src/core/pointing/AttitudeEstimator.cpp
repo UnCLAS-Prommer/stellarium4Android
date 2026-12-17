@@ -22,6 +22,7 @@ void AttitudeEstimator::restart()
 	// A new game rotation session may choose a different horizontal reference.
 	// Keep the user's alignment in true horizon coordinates.
 	calibrated = false;
+	history.clear();
 	screenToHorizon = QQuaternion(0, 0, 0, 0);
 	calibrationSampleCount = 0;
 	lastRotationTimeNs = lastMagneticTimeNs = calibrationStartTimeNs = 0;
@@ -32,6 +33,10 @@ void AttitudeEstimator::gameRotation(QQuaternion rotation, qint64 timestampNs)
 	if (timestampNs <= lastRotationTimeNs || !std::isfinite(rotation.lengthSquared()) || rotation.isNull()) return;
 	deviceToGame = rotation.normalized();
 	lastRotationTimeNs = timestampNs;
+	history.push_back({timestampNs, deviceToGame});
+	// Half a second covers typical preview latency even in dim light.
+	while (history.front().timeNs < timestampNs - 500'000'000 || history.size() > 128)
+		history.pop_front();
 }
 
 void AttitudeEstimator::magnetometer(QVector3D deviceMagneticField, qint64 timestampNs)
@@ -160,16 +165,27 @@ void AttitudeEstimator::resetHorizonAlignment()
 	setHorizonAlignment(QQuaternion());
 }
 
-bool AttitudeEstimator::pose(int displayQuarterTurns, Pose& result)
+bool AttitudeEstimator::pose(int displayQuarterTurns, Pose& result, qint64 frameTimeNs)
 {
 	if (!calibrated) return false;
+
+	// Use SLERP to interpolate the device rotation at the requested frame time, if available.
+	auto rotation = deviceToGame;
+	if (frameTimeNs && frameTimeNs < lastRotationTimeNs && frameTimeNs >= history.front().timeNs)
+	{
+		const auto next = std::upper_bound(history.begin(), history.end(), frameTimeNs,
+		                                   [](qint64 t, const RotationSample& s) { return t < s.timeNs; });
+		const auto& prev = *(next - 1);
+		const float t = float(frameTimeNs - prev.timeNs) / float(next->timeNs - prev.timeNs);
+		rotation = QQuaternion::slerp(prev.rotation, next->rotation, t);
+	}
 
 	// Bearings increase clockwise, opposite to positive rotation about +Z.
 	const double northCorrectionDegrees = (magneticBearing - expectedField.declination) / radiansPerDegree;
 	const auto gameToHorizon = QQuaternion::fromAxisAndAngle(0, 0, 1, northCorrectionDegrees);
 	// Clockwise display rotation relative to the device's natural orientation, in 90-degree steps.
 	const auto screenToDevice = QQuaternion::fromAxisAndAngle(screenNormal, -90.f * (displayQuarterTurns & 3));
-	screenToHorizon = (gameToHorizon * deviceToGame * screenToDevice).normalized();
+	screenToHorizon = (gameToHorizon * rotation * screenToDevice).normalized();
 
 	const auto alignedRotation = alignedScreenRotation();
 	result.forward = alignedRotation.rotatedVector(-screenNormal); // rear camera

@@ -80,11 +80,11 @@ void PointingManager::configureMagneticReference(MagneticField field)
 	session->estimator.configureMagneticReference(field);
 }
 
-bool PointingManager::pose(int displayQuarterTurns, Pose& result)
+bool PointingManager::pose(int displayQuarterTurns, Pose& result, qint64 frameTimeNs)
 {
 	if (!isRunning()) return false;
 	QMutexLocker lock(&session->mutex);
-	return session->ready && session->estimator.pose(displayQuarterTurns, result);
+	return session->ready && session->estimator.pose(displayQuarterTurns, result, frameTimeNs);
 }
 
 void PointingManager::applyRollPreservingOffset(double horizontalRadians, double verticalRadians)

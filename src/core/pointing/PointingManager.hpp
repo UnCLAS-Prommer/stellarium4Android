@@ -22,7 +22,7 @@ public:
 	//! Configure the expected local magnetic field for calibration.
 	//! Call before starting sensors and whenever the observing location changes.
 	void configureMagneticReference(MagneticField field);
-	bool pose(int displayQuarterTurns, Pose& result);
+	bool pose(int displayQuarterTurns, Pose& result, qint64 frameTimeNs = 0);
 	void applyRollPreservingOffset(double horizontalRadians, double verticalRadians);
 
 private:

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "WorldMagneticModel.hpp"
+#include <deque>
 #include <QQuaternion>
 #include <QVector3D>
 
@@ -30,7 +31,9 @@ public:
 
 	//! displayQuarterTurns counts clockwise 90° steps from the natural display orientation.
 	//! Returns the aligned ENU pose and caches the unaligned screen frame for increments.
-	bool pose(int displayQuarterTurns, Pose& result);
+	//! For camera frames sharing the sensor clock, sample the pose at exposure.
+	//! Zero or a timestamp outside the history uses the latest rotation.
+	bool pose(int displayQuarterTurns, Pose& result, qint64 frameTimeNs = 0);
 
 	//! Copy the screen-to-ENU rotation cached by the last successful pose(), before horizonAlignment.
 	//! Returns false and leaves rotation unchanged until pose() succeeds after startup or restart().
@@ -64,6 +67,12 @@ private:
 	MagneticField expectedField{};
 	// The game frame has a vertical axis but arbitrary horizontal axes.
 	QQuaternion deviceToGame, calibrationStartRotation;
+	struct RotationSample
+	{
+		qint64 timeNs;
+		QQuaternion rotation;
+	};
+	std::deque<RotationSample> history;
 	double magneticBearing = 0.; // clockwise from game +Y, radians
 	bool calibrated = false;
 	qint64 lastRotationTimeNs = 0, lastMagneticTimeNs = 0, calibrationStartTimeNs = 0;
