@@ -648,10 +648,16 @@ IF(ANDROID)
      ENDIF()
      SET_TARGET_PROPERTIES(stellarium PROPERTIES
           QT_ANDROID_PACKAGE_SOURCE_DIR "${STELLARIUM_ANDROID_PACKAGE_DIR}")
+     FOREACH(sdk_property QT_ANDROID_COMPILE_SDK_VERSION QT_ANDROID_TARGET_SDK_VERSION)
+          IF(DEFINED ${sdk_property})
+               SET_PROPERTY(TARGET stellarium PROPERTY ${sdk_property} "${${sdk_property}}")
+          ENDIF()
+     ENDFOREACH()
 
      ADD_CUSTOM_TARGET(stellarium_android_resources
           COMMAND "${CMAKE_COMMAND}"
                "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+               "-DQT_ANDROID_TEMPLATE=${QT6_INSTALL_PREFIX}/${QT6_INSTALL_DATA}/src/android/templates/build.gradle"
                "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
                "-DPACKAGE_DIR=${STELLARIUM_ANDROID_PACKAGE_DIR}"
                "-DANDROID_BUILD_DIR=${STELLARIUM_ANDROID_BUILD_DIR}"

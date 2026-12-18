@@ -2,6 +2,9 @@ Unreleased
 - Android: Bundle runtime resources and translations in APK assets, preserve
   compressed data files during packaging, and use app-private storage without
   requesting broad file management permissions.
+- Android: Support the Qt 6.12.1 / NDK r30 / JDK 21 build environment for
+  arm64-v8a and x86_64, using the selected Qt's Gradle template and preserving
+  bundled resources with its current Android Gradle plugin.
 
 26.3 [2026-09-28]
 Glad to announce the release of Stellarium 26.3 for all platforms. 

@@ -620,6 +620,8 @@ Android is not officially supported, primarily because Stellarium does not yet h
 
 These instructions use Qt Creator on Ubuntu 26.04. Adjust the example paths and version numbers to match your installation.
 
+The current Android environment uses Qt 6.12.1, NDK r30 (`30.0.16248370`), JDK 21, SDK Platform `android-37.0`, and Build-Tools `37.0.0`. Qt 6.12 requires CMake 3.25 or newer. The minimum device API remains 28; the compile/target API is 37.
+
 1. In QtCreator choose *Edit* → *Preferences* → *SDKs*
 2. If the JDK location field text is red, hover mouse cursor over it to find out what's wrong. In my case `bin/javac` was missing in the automatically chosen path `/usr/lib/jvm/java-21-openjdk-amd64`, so I had to install `openjdk-21-jdk-headless`.
 3. Choose a location for Android SDK and press *Set Up SDK* to automatically install all the necessary packages (may need to accept a bunch of package licenses in the process).
@@ -632,20 +634,21 @@ These instructions use Qt Creator on Ubuntu 26.04. Adjust the example paths and 
    ln -sv 22.0 cmdline-tools/latest
    ```
    Restart Qt Creator afterwards so that it can find the installed tools.
-5. Click *SDK Manager*, in the new dialog expand your Android platform entry (e.g. 'Android 9.0 ("Pie")') and check *SDK Platform*.
-6. In the same dialog, under *Tools* check Android SDK Build-Tools 37 (or whatever you have).
-7. Also under *Tools* check NDK (Side by side) 27.x.y (whatever the *x*≥2 and *y* you have).
+5. Click *SDK Manager* and install SDK Platform 37 (`platforms;android-37.0`).
+6. Under *Tools*, install Android SDK Build-Tools `37.0.0`.
+7. Also install NDK (Side by side) `30.0.16248370`.
 8. Press Apply.
 9. Install aqtinstall (via pip3 or pipx). You may need to add `~/.local/bin` to your `PATH`, so that `aqt` executable can be found.
 10. Install Qt for Android and the corresponding desktop tools (replace the Qt version and installation path as needed).
     ```bash
-    aqt install-qt all_os android 6.10.2 android_arm64_v8a \
+    aqt install-qt all_os android 6.12.1 android_arm64_v8a \
         -O ~/opt/qt-android --autodesktop \
         -m qtcharts qtpositioning qtserialport qtmultimedia qtimageformats
     ```
+    Install the `android_x86_64` architecture as well if you use an x86_64 emulator.
 11. Add the installed Qt version under *Kits* → *Qt Versions* in Qt Creator's preferences.
 12. Open Stellarium's top-level `CMakeLists.txt` using *Open File or Project...* in Qt Creator and select the Android kit.
-13. In Qt Creator's CMake parameters, set `Qt6LinguistTools_DIR` to `$HOME/opt/qt-android/6.10.2/gcc_64/lib/cmake/Qt6LinguistTools`. Replace `$HOME` manually with your home directory, and adjust the prefix and version to match your Qt installation.
+13. In Qt Creator's CMake parameters, set `Qt6LinguistTools_DIR` to `$HOME/opt/qt-android/6.12.1/gcc_64/lib/cmake/Qt6LinguistTools`. Replace `$HOME` manually with your home directory, and adjust the prefix to match your Qt installation.
 14. If you've configured the OpenSSL path in Qt Creator under *SDKs* → *Android* → *Android OpenSSL Settings* → *OpenSSL binaries location*, set the CMake parameter `ANDROID_SSL_PATH` to the directory shown in the GUI. This reuses Qt Creator's OpenSSL installation; leaving `ANDROID_SSL_PATH` empty makes CMake download it using CPM instead.
 15. Run CMake and build the project as usual. For command-line builds, run `cmake --build <build-directory> --target apk` to produce the APK.
 16. After a successful debug build, the APK is under `src/android-build/build/outputs/apk/debug/` relative to the build directory. If `QT_USE_TARGET_ANDROID_BUILD_DIR` is enabled, use `src/android-build-stellarium/build/outputs/apk/debug/` instead. Release APKs are under the corresponding `release/` directory and must be signed before distribution.
@@ -653,9 +656,18 @@ These instructions use Qt Creator on Ubuntu 26.04. Adjust the example paths and 
 
 Android builds collect the existing runtime-data installation rules into the `RuntimeData` component and stage them under `src/android-package-stellarium/assets/stellarium/`. This includes generated files such as the Moon model and, when `ENABLE_NLS` and `ENABLE_PODIR` are enabled, the compiled `.qm` translations. Resource staging runs before the application/deployment targets, and resource-only changes regenerate the APK without relinking native code.
 
-The custom `android/build.gradle` preserves resource names and bytes through the Android assets merge step. This is required because Gradle would otherwise automatically decompress and rename `.gz` files used by the location database and planet models.
+The Android package uses the `build.gradle` template from the selected Qt installation, with `android/stellarium-assets.gradle` appended in the same script/classpath. AGP, Gradle, AndroidX, Java compatibility, and native library packaging therefore follow Qt rather than a frozen project template. The extension preserves resource names and bytes through the Android assets merge step; Gradle would otherwise automatically decompress and rename `.gz` files used by the location database and planet models.
 
 The app reads packaged data from `assets:/stellarium`. Settings, user overrides, and downloaded catalogues stay in the app-private `files/.stellarium` directory, retaining the directory used by earlier Android builds. Packaged data is read-only and upgrades do not replace user settings.
+
+For the local SDK/Qt layout described by `CMakePresets.json`, use:
+
+```bash
+cmake --preset android-arm64-qt612
+cmake --build --preset android-arm64-qt612 --target apk
+```
+
+Use `android-x86_64-qt612` for the emulator. The two presets keep separate build directories, pin the new NDK/SDK, and default to Release APK deployment. To produce a signed debug APK while retaining Release native code, run `bash build_debug.sh android-arm64-qt612` or `bash build_debug.sh android-x86_64-qt612` (the script defaults to x86_64). Qt handles debug deployment directly; no second manual Gradle invocation is needed. The resulting APK is `build/<preset>/src/android-build/stellarium.apk`. Reconfigure with the preset without the debug override to return to Release APK deployment.
 
 ### Supported CMake parameters
 

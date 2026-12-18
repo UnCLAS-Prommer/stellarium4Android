@@ -1,0 +1,38 @@
+// AGP's asset merger automatically decompresses and renames *.gz files. Replace
+// our namespaced subtree after merging so every runtime file keeps its name and
+// contents, including compressed location databases and planet models.
+abstract class StellariumAssets extends DefaultTask {
+    @javax.inject.Inject
+    abstract FileSystemOperations getFileSystemOperations()
+
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getMergedAssets()
+
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getRuntimeAssets()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputAssets()
+
+    @TaskAction
+    void stage() {
+        fileSystemOperations.sync {
+            into outputAssets
+            from(mergedAssets) { exclude 'stellarium/**' }
+            from(runtimeAssets) { into 'stellarium' }
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def assetsTask = tasks.register("${variant.name}StellariumAssets", StellariumAssets) {
+            runtimeAssets.set(layout.projectDirectory.dir('assets/stellarium'))
+        }
+        variant.artifacts.use(assetsTask)
+                .wiredWithDirectories({ it.mergedAssets }, { it.outputAssets })
+                .toTransform(com.android.build.api.artifact.SingleArtifact.ASSETS.INSTANCE)
+    }
+}
